@@ -1,0 +1,2241 @@
+{
+ "source": "Slovenia Control, VFR chart of the Republic of Slovenia 1:250 000, 12th edition 2026, back",
+ "isogonals": {
+  "epoch": 2026,
+  "annualChangeE": 0.1
+ },
+ "points": [
+  {
+   "kind": "aerodrome",
+   "id": "LJLJ",
+   "name": "LJUBLJANA/BRNIK",
+   "lat": 46.2244444,
+   "lon": 14.4561111,
+   "table": "international aerodromes"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LJMB",
+   "name": "MARIBOR/OREHOVA VAS",
+   "lat": 46.48,
+   "lon": 15.6861111,
+   "table": "international aerodromes"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LJPZ",
+   "name": "PORTOROZ/SECOVLJE",
+   "lat": 45.4733333,
+   "lon": 13.615,
+   "table": "international aerodromes"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LJCE",
+   "name": "CERKLJE OB KRKI",
+   "lat": 45.9,
+   "lon": 15.5302778,
+   "table": "civil-military aerodromes"
+  },
+  {
+   "kind": "heliport",
+   "id": "LJHL",
+   "name": "HELIPORT UKC LJUBLJANA",
+   "lat": 46.055,
+   "lon": 14.5208333,
+   "table": "heliports"
+  },
+  {
+   "kind": "heliport",
+   "id": "LJHJ",
+   "name": "HELIPORT JESENICE",
+   "lat": 46.4422222,
+   "lon": 14.0375,
+   "table": "heliports"
+  },
+  {
+   "kind": "heliport",
+   "id": "LJHS",
+   "name": "HELIPORT SB SLOVENJ GRADEC",
+   "lat": 46.5077778,
+   "lon": 15.0822222,
+   "table": "heliports"
+  },
+  {
+   "kind": "heliport",
+   "id": "LJHI",
+   "name": "HELIPORT SB IZOLA",
+   "lat": 46.5441667,
+   "lon": 13.6886111,
+   "table": "heliports",
+   "exclude": "The back prints N46 32 39, in the Austrian Alps. The LJHI symbol on the front is at Izola, N45 32 39: the latitude on the back looks like a typo."
+  },
+  {
+   "kind": "heliport",
+   "id": "LJHC",
+   "name": "HELIPORT SB CELJE",
+   "lat": 46.2341667,
+   "lon": 15.2613889,
+   "table": "heliports"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LJAJ",
+   "name": "Ajdovščina",
+   "lat": 45.8891667,
+   "lon": 13.8858333,
+   "table": "aerodromes",
+   "country": "SI",
+   "rwy": "08/26"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LJBO",
+   "name": "Bovec",
+   "lat": 46.3288889,
+   "lon": 13.5488889,
+   "table": "aerodromes",
+   "country": "SI",
+   "rwy": "07/25"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LJCL",
+   "name": "Celje",
+   "lat": 46.2458333,
+   "lon": 15.2225,
+   "table": "aerodromes",
+   "country": "SI",
+   "rwy": "11/29"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LJDI",
+   "name": "Divača",
+   "lat": 45.6830556,
+   "lon": 14.0027778,
+   "table": "aerodromes",
+   "country": "SI",
+   "rwy": "13/31, 11/29"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LJBL",
+   "name": "Lesce-Bled",
+   "lat": 46.3563889,
+   "lon": 14.1744444,
+   "table": "aerodromes",
+   "country": "SI",
+   "rwy": "14/32"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LJMS",
+   "name": "Murska Sobota",
+   "lat": 46.6297222,
+   "lon": 16.1755556,
+   "table": "aerodromes",
+   "country": "SI",
+   "rwy": "18/36, 08/26"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LJNM",
+   "name": "Novo Mesto",
+   "lat": 45.8025,
+   "lon": 15.1061111,
+   "table": "aerodromes",
+   "country": "SI",
+   "rwy": "05/23"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LJPO",
+   "name": "Postojna",
+   "lat": 45.7538889,
+   "lon": 14.1958333,
+   "table": "aerodromes",
+   "country": "SI",
+   "rwy": "02/20"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LJPT",
+   "name": "Ptuj",
+   "lat": 46.4263889,
+   "lon": 15.9888889,
+   "table": "aerodromes",
+   "country": "SI",
+   "rwy": "10/28"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LJSG",
+   "name": "Slovenj Gradec",
+   "lat": 46.4716667,
+   "lon": 15.1175,
+   "table": "aerodromes",
+   "country": "SI",
+   "rwy": "14/32"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LJSK",
+   "name": "Slovenske Konjice",
+   "lat": 46.3105556,
+   "lon": 15.4919444,
+   "table": "aerodromes",
+   "country": "SI",
+   "rwy": "16/34"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LJSO",
+   "name": "Šoštanj",
+   "lat": 46.3980556,
+   "lon": 15.045,
+   "table": "aerodromes",
+   "country": "SI",
+   "rwy": "14/32"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LOKF",
+   "name": "Feldkirchen (Ossiacher See)",
+   "lat": 46.7086111,
+   "lon": 14.0763889,
+   "table": "aerodromes",
+   "country": "AT",
+   "rwy": "02/20"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LOKG",
+   "name": "Ferlach (Glainach)",
+   "lat": 46.5327778,
+   "lon": 14.3308333,
+   "table": "aerodromes",
+   "country": "AT",
+   "rwy": "04/22"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LOWK",
+   "name": "Klagenfurt (Wörthersee)",
+   "lat": 46.6427778,
+   "lon": 14.3372222,
+   "table": "aerodromes",
+   "country": "AT",
+   "rwy": "10/28"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LOKN",
+   "name": "Nötsch im Gailtal",
+   "lat": 46.5808333,
+   "lon": 13.6283333,
+   "table": "aerodromes",
+   "country": "AT",
+   "rwy": "09/27"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LOKW",
+   "name": "Wolfsberg",
+   "lat": 46.8175,
+   "lon": 14.825,
+   "table": "aerodromes",
+   "country": "AT",
+   "rwy": "18/36"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LDVC",
+   "name": "Čakovec (Pribislavec)",
+   "lat": 46.3922222,
+   "lon": 16.5002778,
+   "table": "aerodromes",
+   "country": "HR",
+   "rwy": "03/21"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LDRG",
+   "name": "Grobnik (Grobničko Polje)",
+   "lat": 45.3794444,
+   "lon": 14.5036111,
+   "table": "aerodromes",
+   "country": "HR",
+   "rwy": "07/25"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LDVA",
+   "name": "Varaždin",
+   "lat": 46.2941667,
+   "lon": 16.3836111,
+   "table": "aerodromes",
+   "country": "HR",
+   "rwy": "16/34"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LDZL",
+   "name": "Zagreb (Lučko)",
+   "lat": 45.7666667,
+   "lon": 15.8486111,
+   "table": "aerodromes",
+   "country": "HR",
+   "rwy": "10/28"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LDZA",
+   "name": "Zagreb (Franjo Tuđman)",
+   "lat": 45.7430556,
+   "lon": 16.0688889,
+   "table": "aerodromes",
+   "country": "HR",
+   "rwy": "04/22"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LDZE",
+   "name": "Zvekovac",
+   "lat": 45.8230556,
+   "lon": 16.5,
+   "table": "aerodromes",
+   "country": "HR",
+   "rwy": "04/22"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LIPG",
+   "name": "Gorizia",
+   "lat": 45.9066667,
+   "lon": 13.5991667,
+   "table": "aerodromes",
+   "country": "IT",
+   "rwy": "09/27"
+  },
+  {
+   "kind": "aerodrome",
+   "id": "LIPQ",
+   "name": "Trieste (Ronchi dei Legionari)",
+   "lat": 45.8275,
+   "lon": 13.4722222,
+   "table": "aerodromes",
+   "country": "IT",
+   "rwy": "09/27"
+  },
+  {
+   "kind": "airfield",
+   "id": "Abakian-Pince Marof",
+   "name": "Abakian-Pince Marof",
+   "lat": 46.5155556,
+   "lon": 16.5036111,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": false,
+   "elevationFt": 509,
+   "direction": "21",
+   "lengthM": 220,
+   "widthM": 20
+  },
+  {
+   "kind": "airfield",
+   "id": "Andrenci",
+   "name": "Andrenci",
+   "lat": 46.5475,
+   "lon": 15.9508333,
+   "table": "airfields",
+   "helicopters": true,
+   "inCtr": false,
+   "elevationFt": 822,
+   "direction": "20",
+   "diameterM": 11.7
+  },
+  {
+   "kind": "airfield",
+   "id": "Brezovica-Brezovica",
+   "name": "Brezovica-Brezovica",
+   "lat": 46.0177778,
+   "lon": 14.4227778,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": false,
+   "elevationFt": 966,
+   "direction": "14",
+   "lengthM": 220,
+   "widthM": 15
+  },
+  {
+   "kind": "airfield",
+   "id": "Cerknica-Marof",
+   "name": "Cerknica-Marof",
+   "lat": 45.7777778,
+   "lon": 14.3880556,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": false,
+   "elevationFt": 1810,
+   "direction": "12-30",
+   "lengthM": 200,
+   "widthM": 15
+  },
+  {
+   "kind": "airfield",
+   "id": "Cerkvenjak-Čagona",
+   "name": "Cerkvenjak-Čagona",
+   "lat": 46.5488889,
+   "lon": 15.9147222,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": false,
+   "elevationFt": 741,
+   "direction": "16-34",
+   "lengthM": 750,
+   "widthM": 25
+  },
+  {
+   "kind": "airfield",
+   "id": "Depala vas",
+   "name": "Depala vas",
+   "lat": 46.1266667,
+   "lon": 14.5705556,
+   "table": "airfields",
+   "helicopters": true,
+   "inCtr": true,
+   "elevationFt": 965,
+   "direction": "09",
+   "diameterM": 13.05
+  },
+  {
+   "kind": "airfield",
+   "id": "Imeno-Podčetrtek",
+   "name": "Imeno-Podčetrtek",
+   "lat": 46.1266667,
+   "lon": 15.6038889,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": false,
+   "elevationFt": 615,
+   "direction": "01-19",
+   "lengthM": 600,
+   "widthM": 31
+  },
+  {
+   "kind": "airfield",
+   "id": "Kamnik",
+   "name": "Kamnik",
+   "lat": 46.1972222,
+   "lon": 14.5808333,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": true,
+   "elevationFt": 1148,
+   "direction": "11",
+   "lengthM": 425,
+   "widthM": 25
+  },
+  {
+   "kind": "airfield",
+   "id": "Kaplja vas-Prebold",
+   "name": "Kaplja vas-Prebold",
+   "lat": 46.2422222,
+   "lon": 15.0733333,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": false,
+   "elevationFt": 902,
+   "direction": "08",
+   "lengthM": 225,
+   "widthM": 30
+  },
+  {
+   "kind": "airfield",
+   "id": "Lastovka-Prvenci",
+   "name": "Lastovka-Prvenci",
+   "lat": 46.4072222,
+   "lon": 15.9519444,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": false,
+   "elevationFt": 719,
+   "direction": "10",
+   "lengthM": 402,
+   "widthM": 15
+  },
+  {
+   "kind": "airfield",
+   "id": "Libeliče-Libeliče",
+   "name": "Libeliče-Libeliče",
+   "lat": 46.6238889,
+   "lon": 14.955,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": false,
+   "elevationFt": 1405,
+   "direction": "22",
+   "lengthM": 250,
+   "widthM": 20
+  },
+  {
+   "kind": "airfield",
+   "id": "Ligojna",
+   "name": "Ligojna",
+   "lat": 45.9872222,
+   "lon": 14.3002778,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": false,
+   "elevationFt": 958,
+   "direction": "29",
+   "lengthM": 150,
+   "widthM": 15
+  },
+  {
+   "kind": "airfield",
+   "id": "Log",
+   "name": "Log",
+   "lat": 46.5469444,
+   "lon": 14.9397222,
+   "table": "airfields",
+   "helicopters": true,
+   "inCtr": false,
+   "elevationFt": 1301,
+   "direction": "24",
+   "diameterM": 13.4
+  },
+  {
+   "kind": "airfield",
+   "id": "Lopata-Celje",
+   "name": "Lopata-Celje",
+   "lat": 46.2711111,
+   "lon": 15.2388889,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": false,
+   "elevationFt": 840,
+   "direction": "04",
+   "lengthM": 200,
+   "widthM": 30
+  },
+  {
+   "kind": "airfield",
+   "id": "Marič-Noršinci",
+   "name": "Marič-Noršinci",
+   "lat": 46.6822222,
+   "lon": 16.2038889,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": false,
+   "elevationFt": 617,
+   "direction": "17-35",
+   "lengthM": 302,
+   "widthM": 26
+  },
+  {
+   "kind": "airfield",
+   "id": "Bela krajina-Prilozje",
+   "name": "Bela krajina-Prilozje",
+   "lat": 45.5886111,
+   "lon": 15.2594444,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": false,
+   "elevationFt": 546,
+   "direction": "04-22",
+   "lengthM": 550,
+   "widthM": 25
+  },
+  {
+   "kind": "airfield",
+   "id": "Mihalovec-Dobova",
+   "name": "Mihalovec-Dobova",
+   "lat": 45.8863889,
+   "lon": 15.6516667,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": true,
+   "elevationFt": 462,
+   "direction": "15-33",
+   "lengthM": 330,
+   "widthM": 18
+  },
+  {
+   "kind": "airfield",
+   "id": "Mostje-Lendava",
+   "name": "Mostje-Lendava",
+   "lat": 46.5997222,
+   "lon": 16.4322222,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": false,
+   "elevationFt": 528,
+   "direction": "15-33",
+   "lengthM": 450,
+   "widthM": 21
+  },
+  {
+   "kind": "airfield",
+   "id": "Novi Lazi-Kočevska Reka",
+   "name": "Novi Lazi-Kočevska Reka",
+   "lat": 45.57,
+   "lon": 14.8583333,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": false,
+   "elevationFt": 1765,
+   "direction": "15-33",
+   "lengthM": 300,
+   "widthM": 30
+  },
+  {
+   "kind": "airfield",
+   "id": "Pobrežje-Zg.Pobrežje",
+   "name": "Pobrežje-Zg.Pobrežje",
+   "lat": 46.3041667,
+   "lon": 14.9044444,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": false,
+   "elevationFt": 1230,
+   "direction": "09",
+   "lengthM": 330,
+   "widthM": 15
+  },
+  {
+   "kind": "airfield",
+   "id": "Podpeč-Podpeč",
+   "name": "Podpeč-Podpeč",
+   "lat": 45.9733333,
+   "lon": 14.4122222,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": false,
+   "elevationFt": 948,
+   "direction": "07-25",
+   "lengthM": 500,
+   "widthM": 20
+  },
+  {
+   "kind": "airfield",
+   "id": "Sostro-Sostro",
+   "name": "Sostro-Sostro",
+   "lat": 46.0430556,
+   "lon": 14.615,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": true,
+   "elevationFt": 907,
+   "direction": "14",
+   "lengthM": 190,
+   "widthM": 15
+  },
+  {
+   "kind": "airfield",
+   "id": "Šentvid-Šentvid pri Stični",
+   "name": "Šentvid-Šentvid pri Stični",
+   "lat": 45.9441667,
+   "lon": 14.8508333,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": false,
+   "elevationFt": 1017,
+   "direction": "14-32",
+   "lengthM": 550,
+   "widthM": 30
+  },
+  {
+   "kind": "airfield",
+   "id": "Veržej-Veržej",
+   "name": "Veržej-Veržej",
+   "lat": 46.5725,
+   "lon": 16.1911111,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": false,
+   "elevationFt": 591,
+   "direction": "04-22",
+   "lengthM": 450,
+   "widthM": 30
+  },
+  {
+   "kind": "airfield",
+   "id": "Zagorje-Zagorje ob Savi",
+   "name": "Zagorje-Zagorje ob Savi",
+   "lat": 46.1425,
+   "lon": 14.9986111,
+   "table": "airfields",
+   "helicopters": false,
+   "inCtr": false,
+   "elevationFt": 1087,
+   "direction": "04",
+   "lengthM": 410,
+   "widthM": 17
+  },
+  {
+   "kind": "navaid",
+   "id": "ILB",
+   "name": "Bistrica",
+   "lat": 45.5655556,
+   "lon": 14.1708333,
+   "table": "navaids",
+   "service": "VOR/DME",
+   "channel": "114.80",
+   "declinationE": 4
+  },
+  {
+   "kind": "navaid",
+   "id": "COK",
+   "name": "Cerklje ob Krki",
+   "lat": 45.9011111,
+   "lon": 15.5205556,
+   "table": "navaids",
+   "service": "VOR/DME",
+   "channel": "108.25",
+   "declinationE": 5
+  },
+  {
+   "kind": "navaid",
+   "id": "DOL",
+   "name": "Dolsko",
+   "lat": 46.0841667,
+   "lon": 14.7786111,
+   "table": "navaids",
+   "service": "VOR/DME",
+   "channel": "112.70",
+   "declinationE": 5
+  },
+  {
+   "kind": "navaid",
+   "id": "CL",
+   "name": "Hrastje",
+   "lat": 45.8994444,
+   "lon": 15.4972222,
+   "table": "navaids",
+   "service": "L",
+   "channel": "463*",
+   "declinationE": 5
+  },
+  {
+   "kind": "navaid",
+   "id": "MG",
+   "name": "Ljubljana",
+   "lat": 46.1733333,
+   "lon": 14.5558333,
+   "table": "navaids",
+   "service": "L",
+   "channel": "296*",
+   "declinationE": 5
+  },
+  {
+   "kind": "navaid",
+   "id": "LBL",
+   "name": "Ljubljana",
+   "lat": 46.2386111,
+   "lon": 14.4286111,
+   "table": "navaids",
+   "service": "VOR/DME",
+   "channel": "117.20",
+   "declinationE": 5
+  },
+  {
+   "kind": "navaid",
+   "id": "MI",
+   "name": "Maribor",
+   "lat": 46.4627778,
+   "lon": 15.7027778,
+   "table": "navaids",
+   "service": "L",
+   "channel": "355*",
+   "declinationE": 5
+  },
+  {
+   "kind": "navaid",
+   "id": "MR",
+   "name": "Maribor",
+   "lat": 46.3716667,
+   "lon": 15.7933333,
+   "table": "navaids",
+   "service": "L",
+   "channel": "334*",
+   "declinationE": 5
+  },
+  {
+   "kind": "navaid",
+   "id": "POR",
+   "name": "Portorož",
+   "lat": 45.4747222,
+   "lon": 13.6122222,
+   "table": "navaids",
+   "service": "VOR/DME",
+   "channel": "115.15",
+   "declinationE": 4
+  },
+  {
+   "kind": "navaid",
+   "id": "RK",
+   "name": "Raka",
+   "lat": 45.8983333,
+   "lon": 15.3913889,
+   "table": "navaids",
+   "service": "L",
+   "channel": "359*",
+   "declinationE": 5
+  },
+  {
+   "kind": "navaid",
+   "id": "STK",
+   "name": "Stradner Kogel",
+   "lat": 46.8452778,
+   "lon": 15.9319444,
+   "table": "navaids",
+   "service": "DME",
+   "channel": "CH92Y**",
+   "declinationE": null
+  },
+  {
+   "kind": "navaid",
+   "id": "KFT",
+   "name": "Klagenfurt",
+   "lat": 46.5975,
+   "lon": 14.5622222,
+   "table": "navaids",
+   "service": "VOR/DME",
+   "channel": "113.10",
+   "declinationE": 4,
+   "exclude": "Listed on the back, not drawn on the front."
+  },
+  {
+   "kind": "navaid",
+   "id": "KOR",
+   "name": "Koralpe",
+   "lat": 46.7872222,
+   "lon": 14.9711111,
+   "table": "navaids",
+   "service": "DME",
+   "channel": "CH31X**",
+   "declinationE": null
+  },
+  {
+   "kind": "navaid",
+   "id": "VIW",
+   "name": "Villach",
+   "lat": 46.6963889,
+   "lon": 13.915,
+   "table": "navaids",
+   "service": "DME",
+   "channel": "CH76X**",
+   "declinationE": null
+  },
+  {
+   "kind": "navaid",
+   "id": "BRZ",
+   "name": "Breza",
+   "lat": 45.4236111,
+   "lon": 14.3452778,
+   "table": "navaids",
+   "service": "NDB",
+   "channel": "400*",
+   "declinationE": null,
+   "exclude": "Listed on the back, not drawn on the front."
+  },
+  {
+   "kind": "navaid",
+   "id": "PIS",
+   "name": "Pisarovina",
+   "lat": 45.605,
+   "lon": 15.8438889,
+   "table": "navaids",
+   "service": "NDB",
+   "channel": "424*",
+   "declinationE": null,
+   "exclude": "Listed on the back, not drawn on the front."
+  },
+  {
+   "kind": "navaid",
+   "id": "ZAG",
+   "name": "Zagreb",
+   "lat": 45.8955556,
+   "lon": 16.3066667,
+   "table": "navaids",
+   "service": "VOR/DME",
+   "channel": "113.70",
+   "declinationE": 4,
+   "exclude": "Listed on the back, not drawn on the front."
+  },
+  {
+   "kind": "navaid",
+   "id": "RCH",
+   "name": "Ronchi dei Legionari",
+   "lat": 45.8297222,
+   "lon": 13.4802778,
+   "table": "navaids",
+   "service": "VOR/DME",
+   "channel": "114.20",
+   "declinationE": null
+  },
+  {
+   "kind": "vrp",
+   "id": "IRLIX",
+   "name": "",
+   "lat": 46.4225,
+   "lon": 15.6941667,
+   "table": "reporting points",
+   "sections": [
+    "ACC Ljubljana / Wien"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "LAPNA",
+   "name": "",
+   "lat": 46.5355556,
+   "lon": 15.5205556,
+   "table": "reporting points",
+   "sections": [
+    "ACC Ljubljana / Wien"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "CN1",
+   "name": "Kolobje - church in the centre of a village",
+   "lat": 46.1694444,
+   "lon": 15.3930556,
+   "table": "reporting points",
+   "sections": [
+    "Cerklje CTR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "CN2",
+   "name": "Krsko - hydro power plant",
+   "lat": 45.975,
+   "lon": 15.4822222,
+   "table": "reporting points",
+   "sections": [
+    "Cerklje CTR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "CNW",
+   "name": "Vrhovo - hydro power plant",
+   "lat": 46.0447222,
+   "lon": 15.2238889,
+   "table": "reporting points",
+   "sections": [
+    "Cerklje CTR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "TREBNJE",
+   "name": "Dul – highway rest station",
+   "lat": 45.8988889,
+   "lon": 15.0266667,
+   "table": "reporting points",
+   "sections": [
+    "Cerklje CTR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "CW1",
+   "name": "Trska gora - church",
+   "lat": 45.8436111,
+   "lon": 15.1883333,
+   "table": "reporting points",
+   "sections": [
+    "Cerklje CTR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "CS1",
+   "name": "Quarry near Podgrad",
+   "lat": 45.73,
+   "lon": 15.2013889,
+   "table": "reporting points",
+   "sections": [
+    "Cerklje CTR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "CS2",
+   "name": "Šentjernej – hippodrome racetrack",
+   "lat": 45.8383333,
+   "lon": 15.3341667,
+   "table": "reporting points",
+   "sections": [
+    "Cerklje CTR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "NE",
+   "name": "Intersection of roads in Kamnik",
+   "lat": 46.2255556,
+   "lon": 14.6147222,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana CTR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "S1",
+   "name": "Intersection of highway – and then to follow S2",
+   "lat": 46.0380556,
+   "lon": 14.4505556,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana CTR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "S2",
+   "name": "Intersection of highway – and then to follow S3",
+   "lat": 46.0977778,
+   "lon": 14.4633333,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana CTR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "S3",
+   "name": "Hydro power plant Medvode",
+   "lat": 46.1458333,
+   "lon": 14.4144444,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana CTR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "W1",
+   "name": "Village Ljubno – and then to follow W2",
+   "lat": 46.3127778,
+   "lon": 14.2469444,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana CTR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "W2",
+   "name": "Village Tenetiše",
+   "lat": 46.2955556,
+   "lon": 14.3469444,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana CTR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "W3",
+   "name": "Road intersection between village Golnik and Goriče",
+   "lat": 46.3213889,
+   "lon": 14.3419444,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana CTR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "ABLAT",
+   "name": "",
+   "lat": 45.3905556,
+   "lon": 13.6261111,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "ALIVO",
+   "name": "",
+   "lat": 45.5233333,
+   "lon": 14.7391667,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "BARPI",
+   "name": "",
+   "lat": 45.5858333,
+   "lon": 13.5227778,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "BEDOX",
+   "name": "",
+   "lat": 46.2661111,
+   "lon": 15.8261111,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "BERTA",
+   "name": "",
+   "lat": 46.4497222,
+   "lon": 14.6252778,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "BUGEV",
+   "name": "",
+   "lat": 45.4655556,
+   "lon": 13.7733333,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR",
+    "Portorož TMA"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "DARZA",
+   "name": "",
+   "lat": 45.495,
+   "lon": 15.0072222,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "DAXNU",
+   "name": "",
+   "lat": 45.625,
+   "lon": 13.6191667,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "DEGUM",
+   "name": "",
+   "lat": 46.4658333,
+   "lon": 13.6991667,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "DIMLO",
+   "name": "",
+   "lat": 46.6836111,
+   "lon": 16.4227778,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR",
+    "Maribor TMA"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "DIPSA",
+   "name": "",
+   "lat": 46.6097222,
+   "lon": 14.9222222,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "EPOMI",
+   "name": "",
+   "lat": 45.6522222,
+   "lon": 13.8786111,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "GEMKA",
+   "name": "",
+   "lat": 45.4702778,
+   "lon": 14.2041667,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "GIMIX",
+   "name": "",
+   "lat": 46.5230556,
+   "lon": 13.7141667,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "GIRDA",
+   "name": "",
+   "lat": 45.4755556,
+   "lon": 14.1338889,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "GOLVA",
+   "name": "",
+   "lat": 46.7088889,
+   "lon": 15.6525,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR",
+    "Maribor TMA"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "GORPA",
+   "name": "",
+   "lat": 45.7730556,
+   "lon": 15.3533333,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "KANIN",
+   "name": "",
+   "lat": 46.4405556,
+   "lon": 13.6286111,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "KEBBU",
+   "name": "",
+   "lat": 45.6322222,
+   "lon": 13.5147222,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "KLAGY",
+   "name": "",
+   "lat": 46.5141667,
+   "lon": 14.7752778,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "KUBUD",
+   "name": "",
+   "lat": 46.0591667,
+   "lon": 13.6030556,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "LULUD",
+   "name": "",
+   "lat": 45.8425,
+   "lon": 15.6833333,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "MAGAM",
+   "name": "",
+   "lat": 45.9727778,
+   "lon": 15.7030556,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "MUREG",
+   "name": "",
+   "lat": 46.7066667,
+   "lon": 15.8080556,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR",
+    "Maribor TMA"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "NEMEK",
+   "name": "",
+   "lat": 45.5747222,
+   "lon": 15.2980556,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "NIDLO",
+   "name": "",
+   "lat": 46.8041667,
+   "lon": 15.9955556,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR",
+    "Maribor TMA"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "NIPEL",
+   "name": "",
+   "lat": 46.4894444,
+   "lon": 14.0325,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "OBUTI",
+   "name": "",
+   "lat": 46.3783333,
+   "lon": 16.2741667,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR",
+    "Maribor TMA"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "OTFOX",
+   "name": "",
+   "lat": 45.6191667,
+   "lon": 13.7002778,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "PETOV",
+   "name": "",
+   "lat": 46.3097222,
+   "lon": 15.9761111,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR",
+    "Maribor TMA"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "PODET",
+   "name": "",
+   "lat": 46.1713889,
+   "lon": 15.6266667,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "RADLY",
+   "name": "",
+   "lat": 46.6469444,
+   "lon": 15.2091667,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "RIFEN",
+   "name": "",
+   "lat": 45.8511111,
+   "lon": 13.5897222,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "SABAD",
+   "name": "",
+   "lat": 45.4658333,
+   "lon": 14.8675,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "SOVOX",
+   "name": "",
+   "lat": 45.9683333,
+   "lon": 13.5972222,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "TIBRO",
+   "name": "",
+   "lat": 46.2183333,
+   "lon": 13.4727778,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "TISKO",
+   "name": "",
+   "lat": 46.6825,
+   "lon": 15.9919444,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR",
+    "Maribor TMA"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "TUTIV",
+   "name": "",
+   "lat": 45.7086111,
+   "lon": 13.8266667,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "UMBEK",
+   "name": "",
+   "lat": 45.5444444,
+   "lon": 13.4197222,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "URAVA",
+   "name": "",
+   "lat": 46.4161111,
+   "lon": 13.5322222,
+   "table": "reporting points",
+   "sections": [
+    "Ljubljana FIR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "ME1",
+   "name": "Lake Ptujsko jezero",
+   "lat": 46.3938889,
+   "lon": 15.9091667,
+   "table": "reporting points",
+   "sections": [
+    "Maribor CTR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "ME2",
+   "name": "Village Lenart",
+   "lat": 46.5777778,
+   "lon": 15.8358333,
+   "table": "reporting points",
+   "sections": [
+    "Maribor CTR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "MN1",
+   "name": "Village Šentilj",
+   "lat": 46.6808333,
+   "lon": 15.6527778,
+   "table": "reporting points",
+   "sections": [
+    "Maribor CTR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "MN2",
+   "name": "Village Pesnica",
+   "lat": 46.6075,
+   "lon": 15.6761111,
+   "table": "reporting points",
+   "sections": [
+    "Maribor CTR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "MS1",
+   "name": "City Slovenska Bistrica",
+   "lat": 46.3916667,
+   "lon": 15.5691667,
+   "table": "reporting points",
+   "sections": [
+    "Maribor CTR",
+    "LJSK - Slovenske Konjice"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "MW1",
+   "name": "Village Ruše",
+   "lat": 46.5436111,
+   "lon": 15.5,
+   "table": "reporting points",
+   "sections": [
+    "Maribor CTR",
+    "Maribor TMA"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "ME3",
+   "name": "",
+   "lat": 46.6536111,
+   "lon": 16.0758333,
+   "table": "reporting points",
+   "sections": [
+    "Maribor TMA"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "ME4",
+   "name": "Babinci village",
+   "lat": 46.5394444,
+   "lon": 16.1836111,
+   "table": "reporting points",
+   "sections": [
+    "Maribor TMA",
+    "LJMS - Murska Sobota"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "MS2",
+   "name": "Viadukt Škedenj I",
+   "lat": 46.3183333,
+   "lon": 15.4566667,
+   "table": "reporting points",
+   "sections": [
+    "Maribor TMA",
+    "LJSK - Slovenske Konjice"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "MS3",
+   "name": "Rogaška Slatina – road intersection in Tekačevo, west of Rogaška Slatina",
+   "lat": 46.2397222,
+   "lon": 15.6038889,
+   "table": "reporting points",
+   "sections": [
+    "Maribor TMA"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "PE1",
+   "name": "Village Črni Kal",
+   "lat": 45.5566667,
+   "lon": 13.8788889,
+   "table": "reporting points",
+   "sections": [
+    "Portorož CTR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "PE2",
+   "name": "Harbour of Koper",
+   "lat": 45.5572222,
+   "lon": 13.75,
+   "table": "reporting points",
+   "sections": [
+    "Portorož CTR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "PN1",
+   "name": "City of Piran",
+   "lat": 45.5286111,
+   "lon": 13.5683333,
+   "table": "reporting points",
+   "sections": [
+    "Portorož CTR"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "PS1",
+   "name": "Buje Church",
+   "lat": 45.4097222,
+   "lon": 13.6566667,
+   "table": "reporting points",
+   "sections": [
+    "Portorož CTR",
+    "Portorož TMA"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "PW1",
+   "name": "City of Umag",
+   "lat": 45.4363889,
+   "lon": 13.5272222,
+   "table": "reporting points",
+   "sections": [
+    "Portorož CTR",
+    "Portorož TMA"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "VICKY",
+   "name": "",
+   "lat": 45.6288889,
+   "lon": 13.5541667,
+   "table": "reporting points",
+   "sections": [
+    "Portorož CTR",
+    "Portorož TMA"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "KOZINA",
+   "name": "",
+   "lat": 45.6058333,
+   "lon": 13.9288889,
+   "table": "reporting points",
+   "sections": [
+    "Portorož TMA"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "AJE1",
+   "name": "Col",
+   "lat": 45.8813889,
+   "lon": 14.0016667,
+   "table": "reporting points",
+   "sections": [
+    "LJAJ - Ajdovščina"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "AJE2",
+   "name": "Vipava",
+   "lat": 45.8458333,
+   "lon": 13.9586111,
+   "table": "reporting points",
+   "sections": [
+    "LJAJ - Ajdovščina"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "AJS1",
+   "name": "Štanjel",
+   "lat": 45.8236111,
+   "lon": 13.8438889,
+   "table": "reporting points",
+   "sections": [
+    "LJAJ - Ajdovščina"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "AJW1",
+   "name": "Selo",
+   "lat": 45.89,
+   "lon": 13.7875,
+   "table": "reporting points",
+   "sections": [
+    "LJAJ - Ajdovščina"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "BLBE",
+   "name": "Tržič",
+   "lat": 46.3541667,
+   "lon": 14.2930556,
+   "table": "reporting points",
+   "sections": [
+    "LJBL - Lesce/Bled"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "BLBN",
+   "name": "Jesenice",
+   "lat": 46.4155556,
+   "lon": 14.0930556,
+   "table": "reporting points",
+   "sections": [
+    "LJBL - Lesce/Bled"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "BLBS",
+   "name": "Kropa",
+   "lat": 46.305,
+   "lon": 14.2069444,
+   "table": "reporting points",
+   "sections": [
+    "LJBL - Lesce/Bled"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "BLBW",
+   "name": "Bohinjska Bela",
+   "lat": 46.3458333,
+   "lon": 14.0683333,
+   "table": "reporting points",
+   "sections": [
+    "LJBL - Lesce/Bled"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "BOBE",
+   "name": "Soča",
+   "lat": 46.3419444,
+   "lon": 13.6672222,
+   "table": "reporting points",
+   "sections": [
+    "LJBO - Bovec"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "BOBW",
+   "name": "Žaga",
+   "lat": 46.3038889,
+   "lon": 13.4816667,
+   "table": "reporting points",
+   "sections": [
+    "LJBO - Bovec"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "CLE1",
+   "name": "Štore",
+   "lat": 46.2208333,
+   "lon": 15.3155556,
+   "table": "reporting points",
+   "sections": [
+    "LJCL - Celje"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "CLN1",
+   "name": "Nova Cerkev",
+   "lat": 46.3188889,
+   "lon": 15.2927778,
+   "table": "reporting points",
+   "sections": [
+    "LJCL - Celje"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "CLS1",
+   "name": "Laško",
+   "lat": 46.1544444,
+   "lon": 15.2383333,
+   "table": "reporting points",
+   "sections": [
+    "LJCL - Celje"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "CLW1",
+   "name": "Šempeter v Savinjski dolini",
+   "lat": 46.2572222,
+   "lon": 15.1216667,
+   "table": "reporting points",
+   "sections": [
+    "LJCL - Celje"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "NMN",
+   "name": "Grad Hmeljnik",
+   "lat": 45.8627778,
+   "lon": 15.1527778,
+   "table": "reporting points",
+   "sections": [
+    "LJNM - Novo mesto"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "NMS",
+   "name": "Dolenjske Toplice",
+   "lat": 45.7586111,
+   "lon": 15.0577778,
+   "table": "reporting points",
+   "sections": [
+    "LJNM - Novo mesto"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "POS1",
+   "name": "Pivka",
+   "lat": 45.6827778,
+   "lon": 14.1972222,
+   "table": "reporting points",
+   "sections": [
+    "LJPO - Postojna"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "POW1",
+   "name": "Razdrto",
+   "lat": 45.7566667,
+   "lon": 14.06,
+   "table": "reporting points",
+   "sections": [
+    "LJPO - Postojna"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "POE1",
+   "name": "Unec",
+   "lat": 45.82,
+   "lon": 14.29,
+   "table": "reporting points",
+   "sections": [
+    "LJPO - Postojna"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "PTE",
+   "name": "Grad v vasi Velika Nedelja",
+   "lat": 46.4191667,
+   "lon": 16.1111111,
+   "table": "reporting points",
+   "sections": [
+    "LJPT - Ptuj"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "PTN",
+   "name": "Cerkev v vasi Polenšak",
+   "lat": 46.4680556,
+   "lon": 16.0038889,
+   "table": "reporting points",
+   "sections": [
+    "LJPT - Ptuj"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "PTS",
+   "name": "Most čez dovodni kanal HE Formin, na cesti Bukovci – Prvenci",
+   "lat": 46.3969444,
+   "lon": 15.9583333,
+   "table": "reporting points",
+   "sections": [
+    "LJPT - Ptuj"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "PTW",
+   "name": "Večji ribnik v Podvincih, ki je v smeri podaljšane osi VPS 29",
+   "lat": 46.4433333,
+   "lon": 15.9269444,
+   "table": "reporting points",
+   "sections": [
+    "LJPT - Ptuj"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "SGE",
+   "name": "Mislinja",
+   "lat": 46.4447222,
+   "lon": 15.1955556,
+   "table": "reporting points",
+   "sections": [
+    "LJSG - Slovenj Gradec"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "SGN",
+   "name": "Šentjanž pri Dravogradu",
+   "lat": 46.5661111,
+   "lon": 15.0366667,
+   "table": "reporting points",
+   "sections": [
+    "LJSG - Slovenj Gradec"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "SGS",
+   "name": "Šoštanj",
+   "lat": 46.3725,
+   "lon": 15.0530556,
+   "table": "reporting points",
+   "sections": [
+    "LJSG - Slovenj Gradec"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "SGW",
+   "name": "Ravne na Koroškem",
+   "lat": 46.5444444,
+   "lon": 14.9544444,
+   "table": "reporting points",
+   "sections": [
+    "LJSG - Slovenj Gradec"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "MS3S",
+   "name": "Tekačevo village",
+   "lat": 46.2397222,
+   "lon": 15.6038889,
+   "table": "reporting points",
+   "sections": [
+    "LJSK - Slovenske Konjice"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "SKW1",
+   "name": "Dramlje Village",
+   "lat": 46.2711111,
+   "lon": 15.3933333,
+   "table": "reporting points",
+   "sections": [
+    "LJSK - Slovenske Konjice"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "SOE1",
+   "name": "Velenje",
+   "lat": 46.3611111,
+   "lon": 15.1188889,
+   "table": "reporting points",
+   "sections": [
+    "LJSO - Šoštanj"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "SON1",
+   "name": "Graška gora",
+   "lat": 46.4361111,
+   "lon": 15.1277778,
+   "table": "reporting points",
+   "sections": [
+    "LJSO - Šoštanj"
+   ],
+   "exclude": "The position on the back is 1.8 NM north-north-east of the SON1 symbol on the front."
+  },
+  {
+   "kind": "vrp",
+   "id": "SOW1",
+   "name": "Mozirje",
+   "lat": 46.3402778,
+   "lon": 14.9722222,
+   "table": "reporting points",
+   "sections": [
+    "LJSO - Šoštanj"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "GON1",
+   "name": "Kamnolom Solkan / querry Solkan",
+   "lat": 45.9769444,
+   "lon": 13.6555556,
+   "table": "reporting points",
+   "sections": [
+    "LIPG - Gorizia (Milano FIR - Italija/Italy)"
+   ]
+  },
+  {
+   "kind": "vrp",
+   "id": "GOE1",
+   "name": "Šempas AC počivališče / highway rest",
+   "lat": 45.9175,
+   "lon": 13.7208333,
+   "table": "reporting points",
+   "sections": [
+    "LIPG - Gorizia (Milano FIR - Italija/Italy)"
+   ]
+  }
+ ],
+ "routes": [
+  {
+   "number": 1,
+   "points": [
+    {
+     "name": "RADLY",
+     "lat": 46.6469444,
+     "lon": 15.2091667
+    },
+    {
+     "name": "CELJE",
+     "lat": 46.2330556,
+     "lon": 15.2952778
+    },
+    {
+     "name": "RADEČE",
+     "lat": 46.0663889,
+     "lon": 15.1786111
+    },
+    {
+     "name": "TREBNJE",
+     "lat": 45.8988889,
+     "lon": 15.0266667
+    },
+    {
+     "name": "PONIKVE",
+     "lat": 45.8627778,
+     "lon": 14.6525
+    },
+    {
+     "name": "LAZE",
+     "lat": 45.8613889,
+     "lon": 14.2638889
+    },
+    {
+     "name": "RAZDRTO",
+     "lat": 45.7577778,
+     "lon": 14.0522222
+    },
+    {
+     "name": "DIVAČA",
+     "lat": 45.6936111,
+     "lon": 13.9666667
+    },
+    {
+     "name": "KOZINA",
+     "lat": 45.6058333,
+     "lon": 13.9288889
+    },
+    {
+     "name": "PE1",
+     "lat": 45.5566667,
+     "lon": 13.8788889
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "points": [
+    {
+     "name": "CELJE",
+     "lat": 46.2330556,
+     "lon": 15.2952778
+    },
+    {
+     "name": "MS3",
+     "lat": 46.2397222,
+     "lon": 15.6038889
+    },
+    {
+     "name": "VELIKA NEDELJA",
+     "lat": 46.4172222,
+     "lon": 16.11
+    },
+    {
+     "name": "ME4",
+     "lat": 46.5394444,
+     "lon": 16.1836111
+    },
+    {
+     "name": "DIMLO",
+     "lat": 46.6836111,
+     "lon": 16.4227778
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "points": [
+    {
+     "name": "NIPEL",
+     "lat": 46.4894444,
+     "lon": 14.0325
+    },
+    {
+     "name": "BLED",
+     "lat": 46.3777778,
+     "lon": 14.0847222
+    },
+    {
+     "name": "SORICA",
+     "lat": 46.2263889,
+     "lon": 14.0305556
+    },
+    {
+     "name": "COL",
+     "lat": 45.8763889,
+     "lon": 13.9663889
+    },
+    {
+     "name": "DIVAČA",
+     "lat": 45.6936111,
+     "lon": 13.9666667
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "points": [
+    {
+     "name": "PN1",
+     "lat": 45.5286111,
+     "lon": 13.5683333
+    },
+    {
+     "name": "VICKY",
+     "lat": 45.6288889,
+     "lon": 13.5541667
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "points": [
+    {
+     "name": "USELU",
+     "lat": 45.4941667,
+     "lon": 14.0547222
+    },
+    {
+     "name": "DIVAČA",
+     "lat": 45.6936111,
+     "lon": 13.9666667
+    }
+   ]
+  },
+  {
+   "number": 6,
+   "points": [
+    {
+     "name": "DARZA",
+     "lat": 45.495,
+     "lon": 15.0072222
+    },
+    {
+     "name": "KOČEVJE",
+     "lat": 45.6477778,
+     "lon": 14.8691667
+    },
+    {
+     "name": "TREBNJE",
+     "lat": 45.8988889,
+     "lon": 15.0266667
+    }
+   ]
+  }
+ ]
+}

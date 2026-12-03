@@ -1,17 +1,56 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Home } from 'lucide-react';
+import { Home, Layers } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Button } from '@/components/ui/button';
 import { CHART, fromChart, fmtLatLon, type LatLon } from '@/lib/vfr/geo';
 
-const TILES = `${import.meta.env.BASE_URL}vfr/si-2026/{z}/{x}/{y}.webp`;
+const ROOT = `${import.meta.env.BASE_URL}vfr/si-2026`;
 
-/** The Slovenian VFR chart, sharp at any zoom, with the latitude and longitude under the pointer or finger. */
+/**
+ * The chart's own layers (Illustrator optional content groups). Airspace is drawn with a Multiply blend,
+ * so it is not an overlay: it is burnt into a second version of the base map, and its switch swaps
+ * the base. The others are transparent overlays that hold only the tiles with something on them.
+ */
+const OVERLAYS = [
+  { id: 'aerodromes', label: 'Aerodromes' },
+  { id: 'routes', label: 'VFR routes' },
+  { id: 'other', label: 'Other aeronautical' },
+  { id: 'frame', label: 'Frame' },
+] as const;
+type OverlayId = (typeof OVERLAYS)[number]['id'];
+type Shown = { airspace: boolean } & Record<OverlayId, boolean>;
+const ALL_ON: Shown = { airspace: true, aerodromes: true, routes: true, other: true, frame: true };
+
+/** A tile layer that draws only the tiles listed in its tiles.json (overlays are mostly empty). */
+function sparseLayer(id: string, opts: L.TileLayerOptions) {
+  const have = new Set<string>();
+  const Sparse = L.TileLayer.extend({
+    createTile(this: L.TileLayer, c: L.Coords, done: L.DoneCallback) {
+      if (!have.has(`${c.z}/${c.x}/${c.y}`)) {
+        const el = document.createElement('div');
+        window.setTimeout(() => done(undefined, el), 0);
+        return el;
+      }
+      return L.TileLayer.prototype.createTile.call(this, c, done);
+    },
+  }) as unknown as new (url: string, o: L.TileLayerOptions) => L.TileLayer;
+  const layer = new Sparse(`${ROOT}/${id}/{z}/{x}/{y}.webp`, opts);
+  fetch(`${ROOT}/${id}/tiles.json`)
+    .then((r) => r.json())
+    .then((list: string[]) => { list.forEach((k) => have.add(k)); layer.redraw(); })
+    .catch(() => { /* overlay stays empty */ });
+  return layer;
+}
+
+/** The Slovenian VFR chart, sharp at any zoom, layer by layer, with the latitude and longitude under the pointer or finger. */
 export function VfrChartPage() {
   const box = useRef<HTMLDivElement>(null);
+  const layers = useRef<{ map: L.Map; base: L.TileLayer; baseAir: L.TileLayer; over: Record<OverlayId, L.TileLayer> } | null>(null);
   const [here, setHere] = useState<LatLon | null>(null);
+  const [shown, setShown] = useState<Shown>(ALL_ON);
+  const [panel, setPanel] = useState(false);
 
   useEffect(() => {
     if (!box.current) return;
@@ -26,14 +65,11 @@ export function VfrChartPage() {
     });
     const px = (x: number, y: number) => map.unproject([x, y], CHART.maxZoom);
     const bounds = L.latLngBounds(px(0, CHART.height), px(CHART.width, 0));
-    L.tileLayer(TILES, {
-      tileSize: CHART.tile,
-      maxNativeZoom: CHART.maxZoom,
-      minNativeZoom: 0,
-      bounds,
-      noWrap: true,
-      keepBuffer: 4,
-    }).addTo(map);
+    const opts: L.TileLayerOptions = { tileSize: CHART.tile, maxNativeZoom: CHART.maxZoom, minNativeZoom: 0, bounds, noWrap: true, keepBuffer: 4 };
+    const base = L.tileLayer(`${ROOT}/base/{z}/{x}/{y}.webp`, opts);
+    const baseAir = L.tileLayer(`${ROOT}/base-airspace/{z}/{x}/{y}.webp`, opts);
+    const over = Object.fromEntries(OVERLAYS.map((o) => [o.id, sparseLayer(o.id, opts)])) as Record<OverlayId, L.TileLayer>;
+    layers.current = { map, base, baseAir, over };
     map.setMaxBounds(bounds.pad(0.05));
     map.fitBounds(bounds);
     map.setMinZoom(map.getZoom());
@@ -45,8 +81,26 @@ export function VfrChartPage() {
     map.on('click', at);
     const ro = new ResizeObserver(() => map.invalidateSize());
     ro.observe(box.current);
-    return () => { ro.disconnect(); map.remove(); };
+    return () => { ro.disconnect(); map.remove(); layers.current = null; };
   }, []);
+
+  // show / hide layers; the order of adding keeps base under the overlays, overlays in chart order
+  useEffect(() => {
+    const l = layers.current;
+    if (!l) return;
+    const want = shown.airspace ? l.baseAir : l.base;
+    const other = shown.airspace ? l.base : l.baseAir;
+    if (l.map.hasLayer(other)) l.map.removeLayer(other);
+    if (!l.map.hasLayer(want)) { want.addTo(l.map); want.bringToBack(); }
+    OVERLAYS.forEach((o, i) => {
+      const t = l.over[o.id];
+      t.setZIndex(10 + i);
+      if (shown[o.id] && !l.map.hasLayer(t)) t.addTo(l.map);
+      if (!shown[o.id] && l.map.hasLayer(t)) l.map.removeLayer(t);
+    });
+  }, [shown]);
+
+  const toggles: { id: keyof Shown; label: string }[] = [{ id: 'airspace', label: 'Airspace' }, ...OVERLAYS];
 
   return (
     <div className="flex h-dvh flex-col bg-background">
@@ -66,7 +120,29 @@ export function VfrChartPage() {
           </Button>
         </div>
       </header>
-      <div ref={box} className="vfr-map relative min-h-0 flex-1" style={{ touchAction: 'none', background: '#fff' }} aria-label="VFR chart of Slovenia" />
+      <div className="relative min-h-0 flex-1">
+        <div ref={box} className="absolute inset-0" style={{ touchAction: 'none', background: '#fff' }} aria-label="VFR chart of Slovenia" />
+        <div className="absolute right-2 top-2 z-[1000] flex flex-col items-end gap-1">
+          <Button size="sm" variant="secondary" className="shadow" onClick={() => setPanel(!panel)} aria-expanded={panel}>
+            <Layers className="mr-1.5 h-4 w-4" />
+            Layers
+          </Button>
+          {panel && (
+            <div className="w-48 space-y-1 rounded-md border bg-card p-2 text-sm shadow">
+              {toggles.map((t) => (
+                <label key={t.id} className="flex cursor-pointer items-center gap-2">
+                  <input type="checkbox" checked={shown[t.id]} onChange={(e) => setShown({ ...shown, [t.id]: e.target.checked })} />
+                  {t.label}
+                </label>
+              ))}
+              <div className="flex gap-2 border-t pt-1.5 text-xs">
+                <button type="button" className="underline" onClick={() => setShown(ALL_ON)}>All</button>
+                <button type="button" className="underline" onClick={() => setShown({ airspace: false, aerodromes: false, routes: false, other: false, frame: false })}>Map only</button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
       <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t bg-card px-4 py-1.5 text-xs">
         <span className="tabular-nums" aria-live="polite">
           {here ? fmtLatLon(here) : 'Point at the chart (or tap it) to see its latitude and longitude.'}
