@@ -200,7 +200,7 @@ function FullScreen({ c, reveal, d, onClose, task }: { c: ChartView; reveal: boo
   }, [vp, zoomAt]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !(e.target as HTMLElement | null)?.closest?.('[data-calc]')) onClose(); };
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKey);

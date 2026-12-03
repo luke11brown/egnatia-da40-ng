@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Home, RefreshCw, CheckCircle2, XCircle, ChevronDown, ChevronUp, Eye, EyeOff } from 'lucide-react';
+import { Home, RefreshCw, CheckCircle2, XCircle, ChevronDown, ChevronUp, Eye, EyeOff, Calculator as CalcIcon } from 'lucide-react';
+import { Calculator } from '@/components/practice/Calculator';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -116,9 +117,9 @@ function Choice({ s, i, value, onPick }: { s: Step; i: number; value: string; on
   );
 }
 
-function ExerciseCard({ ex, onNew, onCr3, cr3Open, taskMin, setTaskMin, ansHidden, setAnsHidden }: {
+function ExerciseCard({ ex, onNew, onCr3, cr3Open, taskMin, setTaskMin, ansHidden, setAnsHidden, calcOpen, onCalc, twoCol }: {
   ex: Exercise; onNew: () => void; onCr3: () => void; cr3Open: boolean; taskMin: boolean; setTaskMin: (v: boolean) => void;
-  ansHidden: boolean; setAnsHidden: (v: boolean) => void;
+  ansHidden: boolean; setAnsHidden: (v: boolean) => void; calcOpen: boolean; onCalc: () => void; twoCol: boolean;
 }) {
   const [vals, setVals] = useState<string[]>(() => ex.steps.map(() => ''));
   const [marked, setMarked] = useState<boolean[]>(() => ex.steps.map(() => false));
@@ -192,6 +193,9 @@ function ExerciseCard({ ex, onNew, onCr3, cr3Open, taskMin, setTaskMin, ansHidde
         </div>
       )}
       <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" variant={calcOpen ? 'default' : 'outline'} onClick={onCalc} aria-pressed={calcOpen}>
+          <CalcIcon className="mr-1 h-4 w-4" />Calculator
+        </Button>
         <Button type="button" size="sm" variant="outline" onClick={() => setAnsHidden(!ansHidden)} aria-expanded={!ansHidden}>
           {ansHidden ? <><Eye className="mr-1 h-4 w-4" />Show answer fields ({nAns})</> : <><EyeOff className="mr-1 h-4 w-4" />Hide answer fields</>}
         </Button>
@@ -205,99 +209,127 @@ function ExerciseCard({ ex, onNew, onCr3, cr3Open, taskMin, setTaskMin, ansHidde
     </div>
   );
 
+  const pinEl = (
+    // the task stays in view while the page scrolls; it can be folded to one line
+    <div ref={pinRef} className="sticky top-0 z-20 -mx-6 border-b bg-card px-6 py-2 shadow-sm">
+      <div className="flex items-center gap-2">
+        <p className="text-sm font-semibold">Task</p>
+        {taskMin && <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{ex.given.join(' · ')}</p>}
+        <Button type="button" size="sm" variant="ghost" className="ml-auto h-7 px-2" onClick={() => setTaskMin(!taskMin)} aria-expanded={!taskMin}>
+          {taskMin ? <><ChevronDown className="mr-1 h-4 w-4" />Show</> : <><ChevronUp className="mr-1 h-4 w-4" />Minimise</>}
+        </Button>
+      </div>
+      {!taskMin && <div className="max-h-[45vh] overflow-y-auto pb-1 pt-1">{task('page')}</div>}
+    </div>
+  );
+  const rulesEl = ex.rules && (
+    <div className="rounded-lg border bg-muted/40 p-3">
+      <ul className="list-disc space-y-1 pl-5 text-sm">
+        {ex.rules.map((r) => <li key={r}>{r}</li>)}
+      </ul>
+    </div>
+  );
+  const cr3El = ex.links && (
+    <div className="flex flex-wrap gap-2">
+      <Button type="button" size="sm" variant="outline" onClick={onCr3}>
+        {cr3Open ? 'Close the CR-3' : 'Open the CR-3 beside this task'}
+      </Button>
+    </div>
+  );
+  const factorsEl = ex.factors && (
+    <div className="max-w-full overflow-x-auto">
+      <table className="w-full border-collapse text-sm">
+        <thead>
+          <tr><th colSpan={2} className="border border-foreground/60 bg-muted px-3 py-1.5 text-left">{ex.factors.title}</th></tr>
+          <tr>
+            <th className="border border-foreground/60 px-3 py-1 text-left">Condition</th>
+            <th className="border border-foreground/60 px-3 py-1 text-left">Correction</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ex.factors.rows.map(([c, f]) => (
+            <tr key={c}>
+              <td className="border border-foreground/30 px-3 py-1 align-top">{c}</td>
+              <td className="border border-foreground/30 px-3 py-1">{f}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-1 text-xs text-muted-foreground">{ex.factors.note}</p>
+      <p className="text-xs text-muted-foreground">{ex.factors.method}</p>
+    </div>
+  );
+  const chooseEl = cc && <div className="space-y-3">{stepRow(ex.steps[cc.step], cc.step)}</div>;
+  const chartEl = chart
+    ? <ChartPad key={chart.image} c={chart} reveal={reveal} task={task('full')} />
+    : cc && <p className="rounded border border-dashed p-6 text-center text-sm text-muted-foreground">Pick the graph first.</p>;
+  const tablesEl = ex.tables.length > 0 && (
+    <div className="flex flex-wrap gap-6">
+      {ex.tables.map((t) => <AfmTable key={t.title} t={t} reveal={reveal} />)}
+    </div>
+  );
+  const noteEl = (
+    <p className="text-xs text-muted-foreground">
+      Round as you normally would: an answer close to the exact value is accepted. Later answers are checked against your own earlier answers, so one reading carries through.
+    </p>
+  );
+  const workingEl = reveal && (
+    <div ref={workingRef} className="scroll-mt-4 rounded-lg border bg-muted/40 p-4">
+      <p className="mb-2 text-sm font-medium">Working</p>
+      {ex.cr3 && <div className="mb-4"><Cr3Figure cr3={ex.cr3} /></div>}
+      <ol className="list-decimal space-y-1 pl-5 text-sm">
+        {ex.working.map((w) => <li key={w}>{w}</li>)}
+      </ol>
+    </div>
+  );
+  const submit = (e: React.FormEvent) => { e.preventDefault(); setMarked(ex.steps.map(() => true)); };
+
+  if (twoCol) {
+    // large screen: the task on the left, what you read from on the right; each column scrolls on its own
+    const col = 'sticky top-3 max-h-[calc(100vh-1.5rem)] space-y-5 overflow-y-auto';
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">{ex.title}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-6" onSubmit={submit}>
+            <div className={`${col} pr-2`}>
+              {task('page')}
+              {rulesEl}
+              {cr3El}
+              {noteEl}
+              {workingEl}
+            </div>
+            <div className={col}>
+              {factorsEl}
+              {chooseEl}
+              {chartEl}
+              {tablesEl}
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-lg">{ex.title}</CardTitle>
       </CardHeader>
       <CardContent>
-        <form
-          className="space-y-5"
-          onSubmit={(e) => { e.preventDefault(); setMarked(ex.steps.map(() => true)); }}
-        >
-        {/* the task stays in view while the page scrolls; it can be folded to one line */}
-        <div ref={pinRef} className="sticky top-0 z-20 -mx-6 border-b bg-card px-6 py-2 shadow-sm">
-          <div className="flex items-center gap-2">
-            <p className="text-sm font-semibold">Task</p>
-            {taskMin && <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{ex.given.join(' · ')}</p>}
-            <Button type="button" size="sm" variant="ghost" className="ml-auto h-7 px-2" onClick={() => setTaskMin(!taskMin)} aria-expanded={!taskMin}>
-              {taskMin ? <><ChevronDown className="mr-1 h-4 w-4" />Show</> : <><ChevronUp className="mr-1 h-4 w-4" />Minimise</>}
-            </Button>
-          </div>
-          {!taskMin && <div className="max-h-[45vh] overflow-y-auto pb-1 pt-1">{task('page')}</div>}
-        </div>
-
-        {ex.rules && (
-          <div className="rounded-lg border bg-muted/40 p-3">
-            <ul className="list-disc space-y-1 pl-5 text-sm">
-              {ex.rules.map((r) => (
-                <li key={r}>{r}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {ex.links && (
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" onClick={onCr3}>
-              {cr3Open ? 'Close the CR-3' : 'Open the CR-3 beside this task'}
-            </Button>
-          </div>
-        )}
-
-        {ex.factors && (
-          <div className="max-w-full overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr><th colSpan={2} className="border border-foreground/60 bg-muted px-3 py-1.5 text-left">{ex.factors.title}</th></tr>
-                <tr>
-                  <th className="border border-foreground/60 px-3 py-1 text-left">Condition</th>
-                  <th className="border border-foreground/60 px-3 py-1 text-left">Correction</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ex.factors.rows.map(([c, f]) => (
-                  <tr key={c}>
-                    <td className="border border-foreground/30 px-3 py-1 align-top">{c}</td>
-                    <td className="border border-foreground/30 px-3 py-1">{f}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="mt-1 text-xs text-muted-foreground">{ex.factors.note}</p>
-            <p className="text-xs text-muted-foreground">{ex.factors.method}</p>
-          </div>
-        )}
-
-        {cc && <div className="space-y-3">{stepRow(ex.steps[cc.step], cc.step)}</div>}
-        {chart
-          ? <ChartPad key={chart.image} c={chart} reveal={reveal} task={task('full')} />
-          : cc && <p className="rounded border border-dashed p-6 text-center text-sm text-muted-foreground">Pick the graph first.</p>}
-
-        {ex.tables.length > 0 && (
-          <div className="flex flex-wrap gap-6">
-            {ex.tables.map((t) => (
-              <AfmTable key={t.title} t={t} reveal={reveal} />
-            ))}
-          </div>
-        )}
-
-        <p className="text-xs text-muted-foreground">
-          Round as you normally would: an answer close to the exact value is accepted. Later answers are checked against your own earlier answers, so one reading carries through.
-        </p>
+        <form className="space-y-5" onSubmit={submit}>
+          {pinEl}
+          {rulesEl}
+          {cr3El}
+          {factorsEl}
+          {chooseEl}
+          {chartEl}
+          {tablesEl}
+          {noteEl}
         </form>
-
-        {reveal && (
-          <div ref={workingRef} className="mt-5 scroll-mt-4 rounded-lg border bg-muted/40 p-4">
-            <p className="mb-2 text-sm font-medium">Working</p>
-            {ex.cr3 && <div className="mb-4"><Cr3Figure cr3={ex.cr3} /></div>}
-            <ol className="list-decimal space-y-1 pl-5 text-sm">
-              {ex.working.map((w) => (
-                <li key={w}>{w}</li>
-              ))}
-            </ol>
-          </div>
-        )}
+        {workingEl && <div className="mt-5">{workingEl}</div>}
       </CardContent>
     </Card>
   );
@@ -309,6 +341,19 @@ const GROUPS: { id: Drill['group']; name: string }[] = [
   { id: 'graph', name: 'CAP graphs' },
 ];
 
+/** two columns from about 1,024 px wide */
+function useWide() {
+  const q = '(min-width: 1024px)';
+  const [wide, setWide] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia(q);
+    const on = () => setWide(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return wide;
+}
+
 const randomSeed = () => 1 + Math.floor(Math.random() * 100000);
 
 export function PracticePage() {
@@ -319,13 +364,17 @@ export function PracticePage() {
   const [cr3Open, setCr3Open] = useState(false);
   const [taskMin, setTaskMin] = useState(false);
   const [ansHidden, setAnsHidden] = useState(false);
+  const [calcOpen, setCalcOpen] = useState(false);
+  const calc = calcOpen && <Calculator onClose={() => setCalcOpen(false)} />;
   const split = cr3Open && !!ex.links;
+  const wide = useWide();
+  const twoCol = wide && !split && (!!ex.chart || !!ex.chartChoice || ex.tables.length > 0);
   const pick = (id: string) => { setDrillId(id); setSeed(randomSeed()); };
 
   const page = (
     <div className={split ? 'bg-background' : 'min-h-screen bg-background'}>
       <header className="border-b bg-card">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-4">
+        <div className={`mx-auto flex items-center ${twoCol ? "max-w-[1700px]" : "max-w-5xl"} justify-between gap-2 px-4 py-4`}>
           <div>
             <h1 className="text-xl font-bold">Performance practice</h1>
             <p className="text-sm text-muted-foreground">
@@ -341,7 +390,7 @@ export function PracticePage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-4 px-4 py-6">
+      <main className={`mx-auto space-y-4 px-4 py-6 ${twoCol ? 'max-w-[1700px]' : 'max-w-5xl'}`}>
         <label className="block sm:hidden">
           <span className="mb-1 block text-sm font-medium">Exercise</span>
           <select
@@ -368,7 +417,7 @@ export function PracticePage() {
             </div>
           ))}
         </div>
-        <ExerciseCard key={`${drillId}-${seed}`} ex={ex} onNew={() => setSeed(randomSeed())} onCr3={() => setCr3Open((o) => !o)} cr3Open={split} taskMin={taskMin} setTaskMin={setTaskMin} ansHidden={ansHidden} setAnsHidden={setAnsHidden} />
+        <ExerciseCard key={`${drillId}-${seed}`} ex={ex} onNew={() => setSeed(randomSeed())} onCr3={() => setCr3Open((o) => !o)} cr3Open={split} taskMin={taskMin} setTaskMin={setTaskMin} ansHidden={ansHidden} setAnsHidden={setAnsHidden} calcOpen={calcOpen} onCalc={() => setCalcOpen((o) => !o)} twoCol={twoCol} />
         <p className="text-xs text-muted-foreground">
           For training only. Always use the approved flight manual of your aeroplane.
         </p>
@@ -376,7 +425,7 @@ export function PracticePage() {
     </div>
   );
 
-  if (!split) return page;
+  if (!split) return <>{page}{calc}</>;
   // CR-3 beside the task: left/right on a large screen, top/bottom on a small one
   const side = ex.links?.[0]?.side ?? 'wind';
   return (
@@ -384,6 +433,7 @@ export function PracticePage() {
       <div className="h-1/2 overflow-y-auto lg:h-full lg:w-1/2">{page}</div>
       <div className="relative h-1/2 border-t lg:h-full lg:w-1/2 lg:border-l lg:border-t-0">
         <Button size="sm" variant="secondary" className="absolute right-2 top-2 z-10" onClick={() => setCr3Open(false)}>Close</Button>
+        {calc}
         <iframe key={side} title="CR-3 flight computer" src={`${import.meta.env.BASE_URL}#/cr3?side=${side}&embed=1`} className="h-full w-full" />
       </div>
     </div>
