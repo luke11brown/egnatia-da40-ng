@@ -77,6 +77,8 @@ export const PAGE_TOUR: PracticeStep[] = [
     content: 'Choose a group, then an exercise. Every exercise has new numbers. "New exercise" gives you another one.' },
   { target: '[data-tour="pr-given"]', title: 'The task',
     content: 'Everything you are given. It stays in view while you scroll. The rules for this exercise are in the grey box.' },
+  { target: '[data-tour="pr-own"]', title: 'Your own numbers',
+    content: '"Enter your own task" lets you change the numbers, for example to the ones from your next flight. The answers and the working are then worked from them. "Copy link" gives a link that opens this same task for someone else.' },
   { target: '[data-tour="pr-answers"]', title: 'Your answers',
     content: 'Work from top to bottom. If an earlier answer is correct, the next ones are checked from your number; if it is wrong, from the right number. A decimal comma is fine.' },
   { target: '[data-tour="pr-calc"]', title: 'Calculator',

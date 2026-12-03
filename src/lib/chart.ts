@@ -51,6 +51,30 @@ export function yOnCurves(curves: { v: number; pts: Line }[], x: number, v: numb
   return yAt(a.pts, x) + f * (yAt(b.pts, x) - yAt(a.pts, x));
 }
 
+// ── what a graph covers: an input outside it would only be extrapolated, so it is refused with a reason ──
+
+const num = (v: number) => v.toLocaleString('en-GB').replace(/^-/, '−');
+const axisVal = (a: Axis, px: number) => a.v0 + ((px - a.px0) / (a.px1 - a.px0)) * (a.v1 - a.v0);
+/** the values a family of guide lines spans on its axis, rounded to `q` */
+function span(a: Axis, guides: number[][][], q: number): [number, number] {
+  const xs = guides.flat().map((p) => p[0]);
+  const v = [axisVal(a, Math.min(...xs)), axisVal(a, Math.max(...xs))].map((x) => Math.round(x / q) * q);
+  return [Math.min(...v), Math.max(...v)];
+}
+/** pressure altitude within the curves, and the OAT inside the part of the graph the curves around it are drawn */
+function oatPaLimits(curves: { pa: number; pts: number[][] }[], oat: Axis, t: number, pa: number): string[] {
+  const cs = [...curves].sort((a, b) => a.pa - b.pa);
+  const lo = cs[0].pa, hi = cs[cs.length - 1].pa;
+  if (pa < lo || pa > hi) return [`Pressure altitude ${num(pa)} ft is off the graph (${num(lo)} to ${num(hi)} ft).`];
+  const x = toPx(oat, t);
+  const near = [[...cs].reverse().find((c) => c.pa <= pa)!, cs.find((c) => c.pa >= pa)!];
+  const inside = near.every((c) => { const xs = c.pts.map((q) => q[0]); return x >= Math.min(...xs) - 3 && x <= Math.max(...xs) + 3; });
+  return inside ? [] : [`OAT ${num(t)} °C at ${num(pa)} ft is off the graph: the pressure-altitude lines do not reach that temperature.`];
+}
+function within(name: string, v: number, [lo, hi]: [number, number], unit: string): string[] {
+  return v < lo - 1e-9 || v > hi + 1e-9 ? [`${name} ${num(v)} ${unit} is off the graph (${num(lo)} to ${num(hi)} ${unit}).`] : [];
+}
+
 // ── CAP 698 SEP1 carpet graphs (Figure 2.1 take-off, Figure 2.4 landing) ──
 
 import fig21 from '@/data/charts/cap698_fig21.json';
@@ -64,8 +88,20 @@ type CarpetData = typeof fig21 & { massRef?: number };
 /** OAT → pressure altitude → mass → wind → obstacle, read the way the CAP's own example does it. */
 function carpet(c: CarpetData) {
   const size = c.size as [number, number];
+  const massSpan = span(c.mass, c.massGuides, 50);
+  const headMax = span(c.wind, c.headGuides, 5)[1], tailMax = span(c.wind, c.tailGuides, 5)[1];
   return {
     title: c.title, image: c.image, credit: c.credit, size,
+    distanceMax: c.distance.v1,
+    /** reasons the inputs are off the graph (empty = the graph covers them) */
+    limits(inp: CarpetInputs): string[] {
+      return [
+        ...oatPaLimits(c.paCurves, c.oat, inp.oat, inp.pa),
+        ...within('Mass', inp.mass, massSpan, 'lb'),
+        ...(inp.wind > headMax ? [`Headwind ${num(inp.wind)} kt is off the graph (up to ${headMax} kt).`] : []),
+        ...(-inp.wind > tailMax ? [`Tailwind ${num(-inp.wind)} kt is off the graph (up to ${tailMax} kt).`] : []),
+      ];
+    },
     solve(inp: CarpetInputs): ChartResult {
       const bottom = c.distance.py0;
       const x1 = toPx(c.oat, inp.oat);
@@ -107,6 +143,13 @@ export interface ClimbInputs { oat: number; pa: number; mass: number; tas: numbe
 
 export const cap698Fig23 = {
   title: fig23.title, image: fig23.image, credit: fig23.credit, size: fig23.size as [number, number],
+  limits(inp: ClimbInputs): string[] {
+    return [
+      ...oatPaLimits(fig23.paCurves, fig23.oat, inp.oat, inp.pa),
+      ...within('Mass', inp.mass, span(fig23.mass, fig23.massGuides, 50), 'lb'),
+      ...within('TAS', inp.tas, span(fig23.tas, fig23.gradGuides, 5), 'kt'),
+    ];
+  },
   /** OAT → pressure altitude → mass reference → mass → rate of climb; then gradient panel: reference (TAS 140) → TAS → gradient scale. */
   solve(inp: ClimbInputs): ChartResult {
     const c = fig23;
@@ -150,6 +193,12 @@ export interface ClimbTfdInputs { oat: number; pa: number; mass: number }
 
 export const cap697Fig21 = {
   title: c697f21.title, image: c697f21.image, credit: c697f21.credit, size: c697f21.size as [number, number],
+  limits(inp: ClimbTfdInputs): string[] {
+    const ms = c697f21.massCurves.map((m) => m.mass);
+    return [...oatPaLimits(c697f21.paCurves, c697f21.oat as Axis, inp.oat, inp.pa), ...within('Mass', inp.mass, [Math.min(...ms), Math.max(...ms)], 'lb')];
+  },
+  /** the scales' ends: time, fuel, distance */
+  scaleMax: { time: c697f21.time.v1, fuel: c697f21.fuel[c697f21.fuel.length - 1][1], distance: c697f21.distance[c697f21.distance.length - 1][1] },
   /** from sea level up to this pressure altitude: OAT → pressure altitude → across to the initial mass → down to the scales */
   solve(inp: ClimbTfdInputs): ChartResult {
     const c = c697f21;
@@ -207,6 +256,10 @@ import c697f36 from '@/data/charts/cap697_fig36.json';
 
 export const cap697Fig36 = {
   title: c697f36.title, image: c697f36.image, credit: c697f36.credit, size: c697f36.size as [number, number],
+  limits(inp: { oat: number; pa: number }): string[] {
+    return oatPaLimits(c697f36.paCurves, c697f36.oat as Axis, inp.oat, inp.pa);
+  },
+  scaleMax: c697f36.scale.v1,
   /** from this pressure altitude down to sea level: OAT -> pressure altitude -> across to the three lines -> down to the scale */
   solve(inp: { oat: number; pa: number }): ChartResult & { drops: Line[] } {
     const c = c697f36;

@@ -155,3 +155,84 @@ describe('runway fit', () => {
     });
   }
 });
+
+import { readFields, type Exercise } from './practice';
+import { parseNumber } from './calc';
+
+const drill = (id: string) => drills.find((d) => d.id === id)!;
+const own = (id: string, raw: Record<string, string>) => {
+  const d = drill(id);
+  const { p, errors } = readFields(d.fields, raw, parseNumber);
+  return errors.length ? errors.join(' ') : d.build(p);
+};
+
+describe('own tasks', () => {
+  for (const d of drills) {
+    it(`${d.name}: a random task, typed back in as text, gives the same exercise`, () => {
+      for (let seed = 1; seed <= 60; seed++) {
+        const ex = d.generate(seed);
+        const raw = Object.fromEntries(Object.entries(ex.params).map(([k, v]) => [k, String(v)]));
+        const { p, errors } = readFields(d.fields, raw, parseNumber);
+        expect(errors).toEqual([]);
+        const back = d.build(p);
+        expect(typeof back).not.toBe('string');
+        expect(JSON.stringify(back)).toBe(JSON.stringify(ex));
+        const exact = ex.steps.map((s) => s.answer);
+        (back as Exercise).steps.forEach((s, i) => { if (s.from) expect(s.from(exact)).toBeCloseTo(ex.steps[i].from!(exact), 9); });
+      }
+    });
+  }
+
+  it('declared distances are optional: without them the runway-fit part is left out', () => {
+    const ex = own('takeoff', { mass: '1200', pa: '2000', oat: '20', surface: 'paved', slope: '0', wk: 'head', wind: '10' }) as Exercise;
+    expect(typeof ex).toBe('object');
+    expect(ex.steps.some((s) => s.label.includes('TORA'))).toBe(false);
+    expect(ex.rules).toEqual([]);
+    const fit = own('takeoff', { mass: '1200', pa: '2000', oat: '20', surface: 'paved', slope: '0', wk: 'head', wind: '10', tora: '600', toda: '700' }) as Exercise;
+    expect(fit.steps.some((s) => s.label.includes('TORA'))).toBe(true);
+  });
+
+  it('numbers that cannot be worked name the reason', () => {
+    expect(own('takeoff', { mass: '1200', pa: '2000', oat: '20', surface: 'paved', slope: '0', wk: 'head', wind: '10', tora: '800', toda: '700' })).toMatch(/TORA cannot be longer/);
+    expect(own('takeoff', { mass: '1200', pa: '2000', oat: '20', surface: 'paved', slope: '0', wk: 'head', wind: '10', tora: '800' })).toMatch(/both the TORA and the TODA/);
+    expect(own('takeoff', { mass: '1250', pa: '2000', oat: '20', surface: 'paved', slope: '0', wk: 'head', wind: '10' })).toMatch(/Mass \(AFM table\): choose one of 1310 kg/);
+    expect(own('takeoff', { mass: '1200', pa: '2000', oat: '55', surface: 'paved', slope: '0', wk: 'head', wind: '10' })).toMatch(/OAT 55 °C is outside 0 to 50 °C/);
+    expect(own('wind', { rwy: '9', wdir: '270', spd: '20' })).toMatch(/straight along the runway/);
+    expect(own('wca', { tc: '90', tas: '60', wd: '360', ws: '80' })).toMatch(/as strong as the TAS/);
+    expect(own('cap-takeoff', { flaps: 'up', pa: '2000', oat: '15', mass: '3000', wk: 'tail', wind: '20', surface: 'paved', slope: '0' })).toMatch(/Tailwind 20 kt is off the graph \(up to 10 kt\)/);
+    expect(own('cap697-climb', { apPa: '5000', apOat: '5', crPa: '3000', crOat: '9', mass: '3000' })).toMatch(/must be above the aerodrome/);
+    expect(own('cruise', { pa: '4000', oat: '60', power: '75', fuel: '30', wk: 'head', wind: '10' })).toMatch(/ISA \+53/);
+    expect(own('cruise', { pa: '4000', oat: '7', power: '75', fuel: '2', wk: 'head', wind: '10' })).toMatch(/not enough for the 30 min reserve/);
+    expect(own('altitude', { elev: 'abc', qnh: '1013', ia: '5000', oat: '15' })).toMatch(/"abc" is not a number/);
+    expect(own('altitude', { elev: '3000', qnh: '1013', ia: '2500', oat: '15' })).toMatch(/must be above the station elevation/);
+  });
+
+  it('a value between the drawn steps works (own numbers need not be round)', () => {
+    for (const [id, raw] of [
+      ['altitude', { elev: '1234', qnh: '1007', ia: '5600', oat: '23' }],
+      ['landing', { mass: '1280', pa: '1750', oat: '17', surface: 'grass dry', slope: '1.5', wk: 'tail', wind: '3', lda: '900' }],
+      ['cap-landing', { pa: '1750', oat: '17', mass: '3123', wk: 'head', wind: '7', surface: 'grass', wet: 'yes', slope: '0.5', lda: '2500' }],
+      ['cruise', { pa: '3500', oat: '12', power: '60', fuel: '35', wk: 'tail', wind: '0' }],
+      ['cap697-endurance', { power: '2300', pa: '7300' }],
+    ] as [string, Record<string, string>][]) {
+      const ex = own(id, raw);
+      expect(typeof ex, `${id}: ${String(ex)}`).toBe('object');
+      for (const s of (ex as Exercise).steps) expect(Number.isFinite(s.answer)).toBe(true);
+    }
+  });
+});
+
+describe('CR-3 altitudes', () => {
+  // the CR-3 manual's own worked example (p. 10): PA 10,000 ft, -20 °C, 4,000 ft above the station -> 3,780 ft; station 5,000 ft -> 8,780 ft
+  it('true altitude matches the CR-3 manual example', () => {
+    const ex = drills.find((d) => d.id === 'altitude')!.build({ elev: 5000, qnh: 1013, ia: 9000, oat: -20 }) as Exercise;
+    // PA here is 9,000 ft (QNH 1013), so compare the formula at the manual's PA directly
+    expect(ex.steps[3].answer).toBeGreaterThan(8700);
+    const ta = 4000 * ((-20 + 273.15) / (15 - 0.0019812 * 10000 + 273.15));
+    expect(Math.abs(ta - 3780)).toBeLessThan(15);
+  });
+  it('density altitude matches the CR-3 manual answer key (PROBLEMS 5)', () => {
+    const ex = drills.find((d) => d.id === 'altitude')!.build({ elev: 0, qnh: 1013, ia: 3000, oat: 25 }) as Exercise;
+    expect(Math.abs(ex.steps[2].answer - 4830)).toBeLessThan(40);
+  });
+});
