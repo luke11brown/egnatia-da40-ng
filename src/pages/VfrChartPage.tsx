@@ -95,7 +95,8 @@ export function VfrChartPage() {
     const over = Object.fromEntries(OVERLAYS.map((o) => [o.id, sparseLayer(o.id, opts)])) as Record<OverlayId, L.TileLayer>;
     layers.current = { map, base, baseAir, over };
     legLayer.current = L.layerGroup().addTo(map);
-    map.setMaxBounds(bounds.pad(0.05));
+    // room to pan any corner of the sheet into the middle of the screen
+    map.setMaxBounds(bounds.pad(0.6));
     map.fitBounds(bounds);
     map.setMinZoom(map.getZoom());
     const at = (e: L.LeafletMouseEvent) => {
@@ -122,15 +123,29 @@ export function VfrChartPage() {
     const A = toChart(from), B = toChart(to);
     const len = Math.hypot(B.x - A.x, B.y - A.y), ux = (B.x - A.x) / len, uy = (B.y - A.y) / len;
     const r = 10 * PX_PER_MM, units = 2 ** CHART.maxZoom; // circle radius in chart px; map units per chart px
-    [A, B].forEach((c) => L.circle(at(c), { radius: r / units, color: '#111', weight: 3, fill: false, interactive: false }).addTo(g));
-    L.polyline([at({ x: A.x + ux * r, y: A.y + uy * r }), at({ x: B.x - ux * r, y: B.y - uy * r })], { color: '#111', weight: 3.5, interactive: false }).addTo(g);
+    // line widths are pencil widths on the paper (mm), so they grow with the chart when zoomed in, with a
+    // floor so they stay visible when zoomed out
+    const styled: { layer: L.Path; mm: number; min: number; dash?: [number, number] }[] = [];
+    const add = (layer: L.Path, mm: number, min: number, dash?: [number, number]) => { styled.push({ layer, mm, min, dash }); layer.addTo(g); };
+    [A, B].forEach((c) => add(L.circle(at(c), { radius: r / units, color: '#111', fill: false, interactive: false }), 0.4, 2));
+    add(L.polyline([at({ x: A.x + ux * r, y: A.y + uy * r }), at({ x: B.x - ux * r, y: B.y - uy * r })], { color: '#111', interactive: false }), 0.5, 2.5);
     const M = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }, t = 6 * PX_PER_MM;
-    L.polyline([at({ x: M.x - uy * t, y: M.y + ux * t }), at({ x: M.x + uy * t, y: M.y - ux * t })], { color: '#eb0000', weight: 2, dashArray: '6 4', interactive: false }).addTo(g);
+    add(L.polyline([at({ x: M.x - uy * t, y: M.y + ux * t }), at({ x: M.x + uy * t, y: M.y - ux * t })], { color: '#eb0000', interactive: false }), 0.35, 2, [3, 2]);
     if (checked) {
       const m = leg(from, to).mid;
       const ll = (p: LatLon) => at(toChart(p));
-      L.polyline([ll({ lat: m.lat - 0.12, lon: m.lon }), ll({ lat: m.lat + 0.12, lon: m.lon })], { color: '#1e50c8', weight: 2, dashArray: '8 5', interactive: false }).addTo(g);
+      add(L.polyline([ll({ lat: m.lat - 0.12, lon: m.lon }), ll({ lat: m.lat + 0.12, lon: m.lon })], { color: '#1e50c8', interactive: false }), 0.35, 2, [4, 2.5]);
     }
+    const restyle = () => {
+      const k = PX_PER_MM * 2 ** (map.getZoom() - CHART.maxZoom); // screen px per mm of paper
+      styled.forEach(({ layer, mm, min, dash }) => {
+        const w = Math.max(min, mm * k);
+        layer.setStyle({ weight: w, dashArray: dash ? `${dash[0] * Math.max(k, min / mm)} ${dash[1] * Math.max(k, min / mm)}` : undefined });
+      });
+    };
+    restyle();
+    map.on('zoomend', restyle);
+    return () => { map.off('zoomend', restyle); };
   }, [map, from, to, checked]);
 
   // a new leg: bring both ends into view
