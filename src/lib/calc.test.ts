@@ -18,6 +18,14 @@ describe('practice calculator', () => {
     expect(evaluate('87 ÷ √0.8')).toBeCloseTo(97.27, 2);
     expect(evaluate('sqrt(9)+1')).toBe(4);
     expect(evaluate('1,5 × 2')).toBe(3);
+    expect(evaluate('2,25+1')).toBe(3.25);
+  });
+  it('thousands commas as printed in the exercises', () => {
+    expect(evaluate('1,750 − 1,612')).toBe(138);
+    expect(evaluate('3,350 × 2')).toBe(6700);
+    expect(evaluate('12,500.5')).toBe(12500.5);
+    expect(evaluate('1,234,567')).toBe(1234567);
+    expect(evaluate('1,7505')).toBe(1.7505);
   });
   it('incomplete or invalid input gives no result', () => {
     for (const bad of ['', '2+', '(2', '2)', '√-4', '1/0', '2**3', 'alert(1)', '1..2']) expect(evaluate(bad)).toBeNull();

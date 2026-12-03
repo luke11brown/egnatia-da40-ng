@@ -34,8 +34,32 @@ function judge(steps: Step[], vals: string[]): Judged[] {
   });
 }
 
+const toggle = <T,>(set: Set<T>, ks: T[]) => {
+  const n = new Set(set);
+  const on = ks.every((k) => n.has(k));
+  ks.forEach((k) => (on ? n.delete(k) : n.add(k)));
+  return n;
+};
+
+/**
+ * An AFM table you can work on like paper: hover shades the row and column under the pointer, a click marks a
+ * cell (several allowed, e.g. the four corners for interpolation), a click on a heading shades a whole row or column.
+ */
 function AfmTable({ t, reveal }: { t: TableView; reveal: boolean }) {
   const hit = (r: number, c: number) => reveal && t.highlight.some(([hr, hc]) => hr === r && hc === c);
+  const [cells, setCells] = useState<Set<string>>(() => new Set());
+  const [rows, setRows] = useState<Set<number>>(() => new Set());
+  const [cols, setCols] = useState<Set<number>>(() => new Set());
+  const [hover, setHover] = useState<[number, number] | null>(null);
+  const any = cells.size + rows.size + cols.size > 0;
+  const range = (a: number, n: number) => Array.from({ length: n }, (_, k) => a + k);
+  const cellBg = (r: number, c: number) => {
+    if (hit(r, c)) return 'bg-amber-200 font-semibold dark:bg-amber-700';
+    if (cells.has(`${r},${c}`)) return 'bg-sky-200 font-semibold dark:bg-sky-800';
+    if (rows.has(r) || cols.has(c)) return 'bg-sky-200/60 dark:bg-sky-900';
+    if (hover && (hover[0] === r || hover[1] === c)) return 'bg-sky-100/70 dark:bg-sky-950';
+    return '';
+  };
   const sub = t.sub.length;
   const per = Math.max(1, sub);
   const span = (r: number, k: number) => {
@@ -46,7 +70,15 @@ function AfmTable({ t, reveal }: { t: TableView; reveal: boolean }) {
   const th = 'border border-foreground/60 px-2 py-1 font-semibold';
   return (
     <div className="max-w-full overflow-x-auto">
-      <table className="border-collapse text-xs tabular-nums">
+      <div className="mb-1 flex min-h-8 flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <span>Click a cell to mark it; click a heading to shade its row or column.</span>
+        {any && (
+          <Button type="button" size="sm" variant="outline" className="h-7" onClick={() => { setCells(new Set()); setRows(new Set()); setCols(new Set()); }}>
+            Clear marks
+          </Button>
+        )}
+      </div>
+      <table className="select-none border-collapse text-xs tabular-nums" onMouseLeave={() => setHover(null)}>
         <thead>
           <tr>
             <th colSpan={t.lead.length + t.cols.length * per} className={`${th} bg-muted text-sm`}>{t.title}</th>
@@ -63,14 +95,27 @@ function AfmTable({ t, reveal }: { t: TableView; reveal: boolean }) {
             <th colSpan={t.cols.length * per} className={th}>{t.group}</th>
           </tr>
           <tr>
-            {t.cols.map((c) => (
-              <th key={c} colSpan={per} className={`${th} whitespace-nowrap`}>{c}</th>
+            {t.cols.map((c, j) => (
+              <th
+                key={c}
+                colSpan={per}
+                className={`${th} cursor-pointer whitespace-nowrap hover:bg-sky-50 dark:hover:bg-sky-950/50 ${range(j * per, per).every((k) => cols.has(k)) ? 'bg-sky-100 dark:bg-sky-950' : ''}`}
+                onClick={() => setCols((s) => toggle(s, range(j * per, per)))}
+              >
+                {c}
+              </th>
             ))}
           </tr>
           {sub > 0 && (
             <tr>
-              {t.cols.flatMap((c) => t.sub.map((x) => (
-                <th key={c + x} className={`${th} font-normal`}>{x}</th>
+              {t.cols.flatMap((c, j) => t.sub.map((x, k) => (
+                <th
+                  key={c + x}
+                  className={`${th} cursor-pointer font-normal hover:bg-sky-50 dark:hover:bg-sky-950/50 ${cols.has(j * per + k) ? 'bg-sky-100 dark:bg-sky-950' : ''}`}
+                  onClick={() => setCols((s) => toggle(s, [j * per + k]))}
+                >
+                  {x}
+                </th>
               )))}
             </tr>
           )}
@@ -79,12 +124,21 @@ function AfmTable({ t, reveal }: { t: TableView; reveal: boolean }) {
           {t.rows.map((row, r) => (
             <tr key={r} className={row.lead[0] !== null && r > 0 ? 'border-t-2 border-foreground/60' : ''}>
               {row.lead.map((l, k) => (l === null ? null : (
-                <th key={k} rowSpan={span(r, k)} className={`${th} whitespace-nowrap text-left ${k === 0 ? 'text-sm' : 'font-normal'}`}>{l}</th>
+                <th
+                  key={k}
+                  rowSpan={span(r, k)}
+                  className={`${th} cursor-pointer whitespace-nowrap text-left hover:bg-sky-50 dark:hover:bg-sky-950/50 ${k === 0 ? 'text-sm' : 'font-normal'} ${range(r, span(r, k)).every((x) => rows.has(x)) ? 'bg-sky-100 dark:bg-sky-950' : ''}`}
+                  onClick={() => setRows((s) => toggle(s, range(r, span(r, k))))}
+                >
+                  {l}
+                </th>
               )))}
               {row.cells.map((cell, c) => (
                 <td
                   key={c}
-                  className={`whitespace-nowrap border border-foreground/30 px-2 py-1 text-center ${(c % per) === 0 && c > 0 ? 'border-l-foreground/60' : ''} ${cell === '' ? 'bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgba(0,0,0,0.25)_6px_7px)]' : ''} ${hit(r, c) ? 'bg-amber-200 font-semibold dark:bg-amber-700' : ''}`}
+                  onMouseEnter={() => setHover([r, c])}
+                  onClick={() => cell !== '' && setCells((s) => toggle(s, [`${r},${c}`]))}
+                  className={`whitespace-nowrap border border-foreground/30 px-2 py-1 text-center ${(c % per) === 0 && c > 0 ? 'border-l-foreground/60' : ''} ${cell === '' ? 'bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgba(0,0,0,0.25)_6px_7px)]' : `cursor-pointer ${cellBg(r, c)}`} ${cells.has(`${r},${c}`) ? 'outline outline-2 -outline-offset-2 outline-sky-600' : ''}`}
                 >
                   {cell}
                 </td>
@@ -149,34 +203,44 @@ function ExerciseCard({ ex, onNew, onCr3, cr3Open, taskMin, setTaskMin, ansHidde
   const picked = cc ? parse(vals[cc.step]) : NaN;
   const chart = cc ? (reveal ? cc.charts[ex.steps[cc.step].answer] : Number.isNaN(picked) ? null : cc.charts[picked]) : ex.chart;
 
-  const stepRow = (s: Step, i: number, at = 'page') => (
-    <div key={s.label} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <label htmlFor={`${at}-step-${i}`} className="w-full text-sm sm:w-72">{s.label}</label>
-      {s.choices ? (
-        <Choice s={s} i={i} value={vals[i]} onPick={set} />
-      ) : (
-        <>
-          <Input
-            id={`${at}-step-${i}`}
-            inputMode={s.signed ? 'text' : 'decimal'}
-            autoComplete="off"
-            value={vals[i]}
-            onChange={(e) => set(i, e.target.value)}
-            className="h-8 w-28"
-          />
-          <span className="w-20 text-sm text-muted-foreground">{s.unit}</span>
-        </>
-      )}
-      {marked[i] && <Mark s={s} j={judged[i]} />}
-      {reveal && (
-        <span className="text-sm text-muted-foreground">
-          {s.choices
-            ? `answer: ${s.choices[s.answer]}${s.from && judged[i].expected !== s.answer ? `; from your own earlier answers: ${s.choices[judged[i].expected]}` : ''}`
-            : `answer ${fmt(s.answer, s.dp)} ${s.unit} (accepted ± ${fmt(s.tol, s.dp)})${s.from && Math.abs(judged[i].expected - s.answer) > 1e-9 ? `; from your own earlier answers: ${fmt(judged[i].expected, s.dp)}` : ''}`}
-        </span>
-      )}
-    </div>
-  );
+  const stepRow = (s: Step, i: number, at = 'page') => {
+    const own = s.from && (s.choices ? judged[i].expected !== s.answer : Math.abs(judged[i].expected - s.answer) > 1e-9);
+    const val = (v: number) => (s.choices ? s.choices[v] : `${fmt(v, s.dp)} ${s.unit}`);
+    return (
+      <div key={s.label}>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <label htmlFor={`${at}-step-${i}`} className="w-full text-sm sm:w-60">{s.label}</label>
+          {s.choices ? (
+            <Choice s={s} i={i} value={vals[i]} onPick={set} />
+          ) : (
+            <>
+              <Input
+                id={`${at}-step-${i}`}
+                inputMode={s.signed ? 'text' : 'decimal'}
+                autoComplete="off"
+                value={vals[i]}
+                onChange={(e) => set(i, e.target.value)}
+                className="h-8 w-28"
+              />
+              <span className="w-16 text-sm text-muted-foreground">{s.unit}</span>
+            </>
+          )}
+          {marked[i] && <Mark s={s} j={judged[i]} />}
+        </div>
+        {reveal && (
+          // the answer sits right under its own field
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm sm:pl-[15.5rem]">
+            <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-950 dark:bg-amber-900 dark:text-amber-50">
+              Answer: {val(s.answer)}
+            </span>
+            {!s.choices && <span className="text-xs text-muted-foreground">accepted ± {fmt(s.tol, s.dp)}</span>}
+            {own && <span className="text-xs text-muted-foreground">from your own earlier answers: {val(judged[i].expected)}</span>}
+          </div>
+        )}
+      </div>
+    );
+  };
+
 
   const given = (
     <ul className="list-disc space-y-0.5 pl-5 text-sm">
@@ -285,8 +349,8 @@ function ExerciseCard({ ex, onNew, onCr3, cr3Open, taskMin, setTaskMin, ansHidde
   const submit = (e: React.FormEvent) => { e.preventDefault(); setMarked(ex.steps.map(() => true)); };
 
   if (twoCol) {
-    // large screen: the task on the left, what you read from on the right; each column scrolls on its own
-    const col = 'sticky top-3 max-h-[calc(100vh-1.5rem)] space-y-5 overflow-y-auto';
+    // large screen: the task stays on the left while the page scrolls the graph or table on the right
+    const col = 'space-y-5';
     return (
       <Card>
         <CardHeader>
@@ -294,7 +358,7 @@ function ExerciseCard({ ex, onNew, onCr3, cr3Open, taskMin, setTaskMin, ansHidde
         </CardHeader>
         <CardContent>
           <form className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-6" onSubmit={submit}>
-            <div className={`${col} pr-2`}>
+            <div className={`${col} sticky top-3 max-h-[calc(100vh-1.5rem)] overflow-y-auto pr-2`}>
               {task('page')}
               {rulesEl}
               {cr3El}
@@ -335,11 +399,21 @@ function ExerciseCard({ ex, onNew, onCr3, cr3Open, taskMin, setTaskMin, ansHidde
   );
 }
 
-const GROUPS: { id: Drill['group']; name: string }[] = [
-  { id: 'calc', name: 'Calculation and CR-3' },
-  { id: 'afm', name: 'AFM tables (DA40 NG)' },
-  { id: 'graph', name: 'CAP graphs' },
+/** exercise groups: one tab each; the tab says what the exercise is from, so the names can be short */
+const TABS: { id: string; name: string; of: (d: Drill) => boolean }[] = [
+  { id: 'calc', name: 'CR-3 and calculation', of: (d) => d.group === 'calc' },
+  { id: 'afm', name: 'AFM tables (DA40 NG)', of: (d) => d.group === 'afm' },
+  { id: 'cap698', name: 'CAP 698 graphs', of: (d) => d.group === 'graph' && !d.id.startsWith('cap697') },
+  { id: 'cap697', name: 'CAP 697 graphs', of: (d) => d.id.startsWith('cap697') },
 ];
+const SHORT: Record<string, string> = {
+  altitude: 'Pressure and density altitude', wind: 'Wind components', wca: 'Wind correction angle',
+  takeoff: 'Take-off', landing: 'Landing', climb: 'Climb', cruise: 'Cruise, range, endurance',
+  'cap-takeoff': 'Take-off', 'cap-climb': 'Climb', 'cap-landing': 'Landing',
+  'cap697-climb': 'Time, fuel, distance to climb', 'cap697-range': 'Range', 'cap697-endurance': 'Endurance',
+  'cap697-descent': 'Descent (MEP1)',
+};
+const short = (d: Drill) => SHORT[d.id] ?? d.name;
 
 /** two columns from about 1,024 px wide */
 function useWide() {
@@ -361,6 +435,7 @@ export function PracticePage() {
   const [seed, setSeed] = useState(randomSeed);
   const drill = drills.find((d) => d.id === drillId)!;
   const ex = useMemo(() => drill.generate(seed), [drill, seed]);
+  const tab = TABS.find((g) => g.of(drill))!;
   const [cr3Open, setCr3Open] = useState(false);
   const [taskMin, setTaskMin] = useState(false);
   const [ansHidden, setAnsHidden] = useState(false);
@@ -398,24 +473,41 @@ export function PracticePage() {
             onChange={(e) => pick(e.target.value)}
             className="h-10 w-full rounded-md border bg-background px-3 text-sm"
           >
-            {GROUPS.map((g) => (
+            {TABS.map((g) => (
               <optgroup key={g.id} label={g.name}>
-                {drills.filter((d) => d.group === g.id).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                {drills.filter(g.of).map((d) => <option key={d.id} value={d.id}>{short(d)}</option>)}
               </optgroup>
             ))}
           </select>
         </label>
         <div className="hidden space-y-2 sm:block">
-          {GROUPS.map((g) => (
-            <div key={g.id} className="flex flex-wrap items-center gap-2">
-              <span className="w-48 shrink-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g.name}</span>
-              {drills.filter((d) => d.group === g.id).map((d) => (
-                <Button key={d.id} size="sm" variant={d.id === drillId ? 'default' : 'outline'} onClick={() => pick(d.id)}>
-                  {d.name}
-                </Button>
-              ))}
-            </div>
-          ))}
+          <div role="tablist" aria-label="Exercise groups" className="inline-flex flex-wrap gap-1 rounded-lg bg-muted p-1">
+            {TABS.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                role="tab"
+                aria-selected={g.id === tab.id}
+                onClick={() => g.id !== tab.id && pick(drills.find(g.of)!.id)}
+                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${g.id === tab.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+              >
+                {g.name}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-x-1 gap-y-1">
+            {drills.filter(tab.of).map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                aria-pressed={d.id === drillId}
+                onClick={() => pick(d.id)}
+                className={`border-b-2 px-3 py-1.5 text-sm transition-colors ${d.id === drillId ? 'border-foreground font-semibold text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+              >
+                {short(d)}
+              </button>
+            ))}
+          </div>
         </div>
         <ExerciseCard key={`${drillId}-${seed}`} ex={ex} onNew={() => setSeed(randomSeed())} onCr3={() => setCr3Open((o) => !o)} cr3Open={split} taskMin={taskMin} setTaskMin={setTaskMin} ansHidden={ansHidden} setAnsHidden={setAnsHidden} calcOpen={calcOpen} onCalc={() => setCalcOpen((o) => !o)} twoCol={twoCol} />
         <p className="text-xs text-muted-foreground">
