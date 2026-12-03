@@ -76,3 +76,17 @@ export function show(v: number): string {
   const t = (Math.round(v * 1e6) / 1e6).toString();
   return t.startsWith('-') ? `−${t.slice(1)}` : t;
 }
+
+/**
+ * One number typed in an answer box, read the same way as the calculator reads numbers:
+ * a comma followed by exactly three digits is a thousands separator (1,750 = 1750), any other comma is a
+ * decimal comma (1,5 = 1.5); −, – and - are minus signs. NaN when empty or not a plain number.
+ */
+export function parseNumber(t: string): number {
+  const v = t.trim().replace(/\s+/g, '').replace(/[−–]/g, '-');
+  if (v === '') return NaN;
+  const m = /^([+-]?)(\d{1,3}(?:,\d{3})+)(\.\d*)?$/.exec(v);
+  if (m) return Number(m[1] + m[2].replace(/,/g, '') + (m[3] ?? ''));
+  if (!/^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/.test(v)) return NaN;
+  return Number(v.replace(',', '.'));
+}
