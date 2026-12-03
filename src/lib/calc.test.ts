@@ -36,3 +36,22 @@ describe('practice calculator', () => {
     expect(show(1 / 3)).toBe('0.333333');
   });
 });
+
+import { parseNumber } from './calc';
+describe('answer box numbers', () => {
+  it('reads thousands commas, decimal commas and minus signs like the calculator', () => {
+    expect(parseNumber('1,750')).toBe(1750);
+    expect(parseNumber('12,500.5')).toBe(12500.5);
+    expect(parseNumber('2,350')).toBe(2350);
+    expect(parseNumber('1,5')).toBe(1.5);
+    expect(parseNumber('0,75')).toBe(0.75);
+    expect(parseNumber('1750')).toBe(1750);
+    expect(parseNumber('−74')).toBe(-74);
+    expect(parseNumber('–1,250')).toBe(-1250);
+    expect(parseNumber(' 97.3 ')).toBe(97.3);
+    expect(parseNumber('1 750')).toBe(1750);
+  });
+  it('empty or not a number gives NaN', () => {
+    for (const bad of ['', '  ', 'abc', '1,2,3', '12-3', '1..2']) expect(parseNumber(bad)).toBeNaN();
+  });
+});

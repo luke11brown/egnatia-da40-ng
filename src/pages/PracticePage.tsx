@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Home, RefreshCw, CheckCircle2, XCircle, ChevronDown, ChevronUp, Eye, EyeOff, CircleHelp, Calculator as CalcIcon } from 'lucide-react';
 import { Calculator } from '@/components/practice/Calculator';
+import { parseNumber } from '@/lib/calc';
 import { TourButton, TourHost } from '@/components/practice/PracticeTour';
 import { PAGE_TOUR, TABLE_TOUR, startTour, tourActive, tourSeen } from '@/components/practice/tourStore';
 import { Button } from '@/components/ui/button';
@@ -16,10 +17,8 @@ function fmt(v: number, dp: number): string {
 }
 
 /** accepts −, – and - as the minus sign, and a decimal comma */
-function parse(t: string): number {
-  const v = t.trim().replace(/[−–]/g, '-').replace(',', '.');
-  return v === '' ? NaN : Number(v);
-}
+// answers are read exactly like numbers in the calculator (1,750 = 1750; 1,5 = 1.5)
+const parse = parseNumber;
 
 interface Judged { ok: boolean; empty: boolean; v: number; expected: number }
 
