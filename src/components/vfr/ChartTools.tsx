@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as RPE } from 'react';
+import { memo, useEffect, useRef, useState, type PointerEvent as RPE } from 'react';
 import L from 'leaflet';
 import { CHART, type Pt } from '@/lib/vfr/geo';
 
@@ -84,13 +84,9 @@ function Protractor({ p, v, map, onChange }: { p: Placed; v: View; map: L.Map; o
   const turn = (e: RPE<SVGElement>) => startDrag(e, map, (x, y) => onChange({ ...p, rot: bearing(x - cx, y - cy) }));
   return (
     <g transform={`translate(${cx} ${cy}) rotate(${p.rot})`} aria-label="Protractor">
-      <defs>
-        <filter id="pr-shadow" x="-10%" y="-10%" width="120%" height="120%">
-          <feDropShadow dx="2" dy="3" stdDeviation="2.5" floodColor="#000" floodOpacity="0.3" />
-        </filter>
-      </defs>
       {/* plastic: frosted where the scale is read, nearly clear in the middle so the meridian and the leg show */}
-      <rect x={-h} y={-h} width={2 * h} height={2 * h} fill="rgba(255,255,255,0.14)" filter="url(#pr-shadow)" />
+      <rect x={-h + 2} y={-h + 3} width={2 * h} height={2 * h} fill="rgba(0,0,0,0.16)" />
+      <rect x={-h} y={-h} width={2 * h} height={2 * h} fill="rgba(255,255,255,0.14)" />
       <path d={`M${-h} ${-h}H${h}V${h}H${-h}Z M${-i} ${-i}V${i}H${i}V${-i}Z`} fill="rgba(255,255,255,0.8)" fillRule="evenodd" />
       <image href={`${import.meta.env.BASE_URL}vfr/tools/protractor-128mm.svg`} x={-h} y={-h} width={2 * h} height={2 * h} />
       <path d={`M${-h} ${-h}H${h}V${h}H${-h}Z M${-i} ${-i}V${i}H${i}V${-i}Z`} fill="rgba(0,0,0,0.001)" fillRule="evenodd"
@@ -106,14 +102,14 @@ function Protractor({ p, v, map, onChange }: { p: Placed; v: View; map: L.Map; o
 }
 
 /** One leg of the dividers, hinge to point: a tapered steel bar ending in a needle. */
-function Leg({ H, T }: { H: Pt; T: Pt }) {
+function Leg({ H, T, shadow = false }: { H: Pt; T: Pt; shadow?: boolean }) {
   const lx = T.x - H.x, ly = T.y - H.y, l = Math.hypot(lx, ly) || 1;
   const n = Math.min(26, 0.25 * l); // needle length
   const ang = (Math.atan2(-lx, ly) * 180) / Math.PI; // local +y runs from the hinge to the point
   return (
     <g transform={`translate(${H.x} ${H.y}) rotate(${ang})`}>
-      <path d={`M-5.5 0L5.5 0L3 ${l - n}L-3 ${l - n}Z`} fill="url(#dv-steel)" stroke="#374151" strokeWidth={0.7} />
-      <path d={`M-1.8 ${l - n}L1.8 ${l - n}L0 ${l}Z`} fill="url(#dv-needle)" stroke="#111827" strokeWidth={0.5} />
+      <path d={`M-5.5 0L5.5 0L3 ${l - n}L-3 ${l - n}Z`} fill={shadow ? '#000' : 'url(#dv-steel)'} stroke={shadow ? 'none' : '#374151'} strokeWidth={0.7} />
+      <path d={`M-1.8 ${l - n}L1.8 ${l - n}L0 ${l}Z`} fill={shadow ? '#000' : 'url(#dv-needle)'} stroke={shadow ? 'none' : '#111827'} strokeWidth={0.5} />
     </g>
   );
 }
@@ -168,11 +164,13 @@ function DividersTool({ d, v, map, onChange }: { d: Dividers; v: View; map: L.Ma
         <radialGradient id="dv-head" cx="0.35" cy="0.3" r="0.8">
           <stop offset="0" stopColor="#ffffff" /><stop offset="0.45" stopColor="#cbd5e1" /><stop offset="1" stopColor="#475569" />
         </radialGradient>
-        <filter id="dv-shadow" x="-20%" y="-20%" width="140%" height="140%">
-          <feDropShadow dx="3" dy="5" stdDeviation="3" floodColor="#000" floodOpacity="0.35" />
-        </filter>
       </defs>
-      <g filter="url(#dv-shadow)">
+      {/* shadow: a plain offset copy, no SVG filter (filters re-rasterise on every repaint and smear at high zoom) */}
+      <g transform="translate(3 5)" opacity={0.22}>
+        {[A, B].map((T, j) => <Leg key={j} H={H} T={T} shadow />)}
+        <circle cx={H.x} cy={H.y} r={13} fill="#000" />
+      </g>
+      <g>
         {[A, B].map((T, j) => <Leg key={j} H={H} T={T} />)}
         <circle cx={H.x} cy={H.y} r={13} fill="url(#dv-head)" stroke="#334155" strokeWidth={1} />
         <circle cx={H.x} cy={H.y} r={7} fill="none" stroke="#64748b" strokeWidth={0.8} />
@@ -195,7 +193,7 @@ function DividersTool({ d, v, map, onChange }: { d: Dividers; v: View; map: L.Ma
 }
 
 /** The tools over the map: drawn in screen pixels, placed in chart pixels so they stay on their spot. */
-export function ChartTools({ map, protractor, dividers, onProtractor, onDividers }: {
+export const ChartTools = memo(function ChartTools({ map, protractor, dividers, onProtractor, onDividers }: {
   map: L.Map; protractor: Placed | null; dividers: Dividers | null;
   onProtractor: (p: Placed) => void; onDividers: (d: Dividers) => void;
 }) {
@@ -207,4 +205,4 @@ export function ChartTools({ map, protractor, dividers, onProtractor, onDividers
       {dividers && <DividersTool d={dividers} v={v} map={map} onChange={onDividers} />}
     </svg>
   );
-}
+});
