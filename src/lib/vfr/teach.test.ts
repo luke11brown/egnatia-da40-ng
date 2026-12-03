@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { STEPS, makeCtx, PX_PER_MM, dividersMinutes, type Ctx } from './teach';
+import { STEPS, makeCtx, PX_PER_MM, dividersMinutes, nudgeTool, type Ctx } from './teach';
 import { findPoint } from './legExercise';
 import { convergence, fmtCourse } from './nav';
 
@@ -61,5 +61,19 @@ describe('teach me: mistakes get the right hint', () => {
     // TC and VAR skipped: the chart's own values (222, +5 E) carry the step
     expect(ok('mc', { ...c, answers: { mc: '217' } }).ok).toBe(true);
     expect(ok('mc', { ...c, answers: { mc: '227' } }).hint).toMatch(/added/);
+  });
+});
+
+describe('fine moves', () => {
+  it('move the protractor by mm and turn it, wrapping at 360', () => {
+    const p = nudgeTool({ x: 100, y: 100, rot: 359.8 }, 0.5, -0.5, 0.5);
+    expect(p.x).toBeCloseTo(100 + 0.5 * PX_PER_MM);
+    expect(p.y).toBeCloseTo(100 - 0.5 * PX_PER_MM);
+    expect(p.rot).toBeCloseTo(0.3);
+  });
+  it('turn the dividers about their middle, keeping the span', () => {
+    const d = nudgeTool({ a: { x: 0, y: 0 }, b: { x: 100, y: 0 } }, 0, 0, 90);
+    expect(Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y)).toBeCloseTo(100);
+    expect(d.a.x).toBeCloseTo(50); expect(d.a.y).toBeCloseTo(-50); expect(d.b.y).toBeCloseTo(50);
   });
 });

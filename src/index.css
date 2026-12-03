@@ -137,4 +137,5 @@ body {
 .vfr-ok-pop { transform: translateX(-50%); animation: vfr-ok-pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
 @keyframes vfr-ok-fade { 0% { opacity: 0; } 10% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes vfr-ok-pop { from { transform: translateX(-50%) scale(0.6); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .vfr-ok, .vfr-ok-pop { animation: none; } }
+.vfr-shown { animation: vfr-ok-fade 1.5s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) { .vfr-ok, .vfr-shown, .vfr-ok-pop { animation: none; } }

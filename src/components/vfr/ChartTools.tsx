@@ -49,7 +49,13 @@ function startDrag(e: RPE<SVGElement>, map: L.Map, move: (x: number, y: number) 
   const box = el.ownerSVGElement!.getBoundingClientRect();
   el.setPointerCapture(e.pointerId);
   map.dragging.disable();
-  const mv = (ev: PointerEvent) => move(ev.clientX - box.left, ev.clientY - box.top);
+  // Shift held: the tool follows the pointer at a fifth of its speed, for the last millimetre or degree
+  let lx = e.clientX, ly = e.clientY, vx = e.clientX - box.left, vy = e.clientY - box.top;
+  const mv = (ev: PointerEvent) => {
+    const k = ev.shiftKey ? 0.2 : 1;
+    vx += (ev.clientX - lx) * k; vy += (ev.clientY - ly) * k; lx = ev.clientX; ly = ev.clientY;
+    move(vx, vy);
+  };
   const up = () => {
     el.removeEventListener('pointermove', mv as EventListener);
     el.removeEventListener('pointerup', up);
@@ -68,6 +74,9 @@ const local = (e: RPE<SVGElement>) => {
 /** Bearing of a screen vector, clockwise from the screen's up, 0–360. */
 const bearing = (dx: number, dy: number) => ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360;
 const grip = { pointerEvents: 'auto', touchAction: 'none' } as const;
+/** A finger needs a bigger target than a mouse. */
+const COARSE = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+const HIT = COARSE ? 24 : 14;
 
 /** "Take hold here": an amber ring that breathes. SMIL, so it needs no stylesheet and stops with the element. */
 function Pulse({ x, y, r }: { x: number; y: number; r: number }) {
@@ -100,9 +109,10 @@ function Protractor({ p, v, map, onChange, grab }: { p: Placed; v: View; map: L.
       <image href={`${import.meta.env.BASE_URL}vfr/tools/protractor-128mm.svg`} x={-h} y={-h} width={2 * h} height={2 * h} />
       <path d={`M${-h} ${-h}H${h}V${h}H${-h}Z M${-i} ${-i}V${i}H${i}V${-i}Z`} fill="rgba(0,0,0,0.001)" fillRule="evenodd"
         style={{ ...grip, cursor: 'move' }} onPointerDown={move} />
-      <circle r={Math.max(10, 3 * k)} fill="rgba(0,0,0,0.001)" style={{ ...grip, cursor: 'move' }} onPointerDown={move} />
+      <circle r={Math.max(HIT - 4, 3 * k)} fill="rgba(0,0,0,0.001)" style={{ ...grip, cursor: 'move' }} onPointerDown={move} />
       <g style={{ ...grip, cursor: 'grab' }} onPointerDown={turn} aria-label="Turn the protractor">
         <line x1={0} y1={-h} x2={0} y2={-h - 14} stroke="#dc2626" strokeWidth={1.5} />
+        <circle cy={-h - 26} r={HIT} fill="rgba(0,0,0,0.001)" />
         <circle cy={-h - 26} r={13} fill="#dc2626" />
         <text y={-h - 22} textAnchor="middle" fontSize={11} fontWeight={700} fill="#fff">N</text>
       </g>
@@ -194,15 +204,16 @@ function DividersTool({ d, v, map, onChange, grab }: { d: Dividers; v: View; map
       </g>
       <line x1={H.x} y1={H.y} x2={K.x} y2={K.y} stroke="#0f172a" strokeWidth={1.5} />
       <g style={{ ...grip, cursor: 'grab' }} onPointerDown={turn} aria-label="Turn the dividers">
+        <circle cx={K.x} cy={K.y} r={HIT} fill="rgba(0,0,0,0.001)" />
         <circle cx={K.x} cy={K.y} r={12} fill="#dc2626" />
         <path d={`M${K.x - 5} ${K.y + 2} a 5.5 5.5 0 1 1 3 4.5`} fill="none" stroke="#fff" strokeWidth={1.8} />
       </g>
       {grab === 'dividers-tips' && [A, B].map((T, j) => <Pulse key={j} x={T.x} y={T.y} r={14} />)}
       {grab === 'dividers-carry' && <><Pulse x={H.x} y={H.y} r={18} /><Pulse x={K.x} y={K.y} r={16} /></>}
-      <circle cx={H.x} cy={H.y} r={14} fill="rgba(0,0,0,0.001)" style={{ ...grip, cursor: 'move' }} onPointerDown={carry} />
+      <circle cx={H.x} cy={H.y} r={HIT} fill="rgba(0,0,0,0.001)" style={{ ...grip, cursor: 'move' }} onPointerDown={carry} />
       {([['a', A], ['b', B]] as const).map(([w, T]) => (
         <g key={w}>
-          <circle cx={T.x} cy={T.y} r={14} fill="rgba(0,0,0,0.001)" style={{ ...grip, cursor: 'crosshair' }} onPointerDown={tip(w)} />
+          <circle cx={T.x} cy={T.y} r={HIT} fill="rgba(0,0,0,0.001)" style={{ ...grip, cursor: 'crosshair' }} onPointerDown={tip(w)} />
 
         </g>
       ))}

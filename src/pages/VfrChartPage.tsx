@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Compass, Home, Layers, Route, Spline, Check } from 'lucide-react';
+import { Compass, Home, Layers, Route, Spline, Check, Eye } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Button } from '@/components/ui/button';
@@ -9,8 +9,8 @@ import { leg } from '@/lib/vfr/nav';
 import { findPoint, randomLeg } from '@/lib/vfr/legExercise';
 import { ChartTools, NM_PX, PX_PER_MM, type Dividers, type Placed } from '@/components/vfr/ChartTools';
 import { LegPanel } from '@/components/vfr/LegPanel';
-import { TeachPanel } from '@/components/vfr/TeachPanel';
-import type { Grab, Highlight } from '@/lib/vfr/teach';
+import { TeachPanel, type Success } from '@/components/vfr/TeachPanel';
+import { nudgeTool, type Grab, type Highlight } from '@/lib/vfr/teach';
 import iso from '@/data/vfr/si-2026-isogonals.json';
 
 const ROOT = `${import.meta.env.BASE_URL}vfr/si-2026`;
@@ -66,13 +66,53 @@ export function VfrChartPage() {
   const [teach, setTeach] = useState(false);
   const [highlight, setHighlight] = useState<Highlight>(null);
   const [grab, setGrab] = useState<Grab | null>(null);
-  const [flash, setFlash] = useState(0); // Teach me: a step just went right (the key restarts the animation)
+  // Teach me: a step just went right — green for the student's own work, neutral when Show me did it (n restarts the animation)
+  const [flash, setFlash] = useState<{ n: number; kind: Success } | null>(null);
   const flashTimer = useRef(0);
-  const onSuccess = useCallback(() => {
-    setFlash((n) => n + 1);
+  const onSuccess = useCallback((kind: Success) => {
+    setFlash((f) => ({ n: (f?.n ?? 0) + 1, kind }));
     window.clearTimeout(flashTimer.current);
-    flashTimer.current = window.setTimeout(() => setFlash(0), 1500);
+    flashTimer.current = window.setTimeout(() => setFlash(null), 1500);
   }, []);
+  // the tool last taken hold of, for fine moves from the keyboard
+  const [active, setActive] = useState<'protractor' | 'dividers' | null>(null);
+  const onProtractor = useCallback((p: Placed) => { setProtractor(p); setActive('protractor'); }, []);
+  const onDividers = useCallback((d: Dividers) => { setDividers(d); setActive('dividers'); }, []);
+  const nudge = useCallback((tool: 'protractor' | 'dividers', dx: number, dy: number, dRot: number) => {
+    if (tool === 'protractor') setProtractor((p) => (p ? nudgeTool(p, dx, dy, dRot) : p));
+    else setDividers((d) => (d ? nudgeTool(d, dx, dy, dRot) : d));
+    setActive(tool);
+  }, []);
+  // Teach me: bring a box into view clear of the step panel (beside it on a wide screen, above it on a phone)
+  const fitClear = useCallback((a: { x: number; y: number }, b: { x: number; y: number }) => {
+    if (!map) return;
+    const size = map.getSize(), wide = size.x > 900;
+    map.fitBounds(L.latLngBounds([map.unproject([a.x, a.y], CHART.maxZoom), map.unproject([b.x, b.y], CHART.maxZoom)]),
+      wide ? { paddingTopLeft: [400, 8], paddingBottomRight: [8, 8] } : { paddingTopLeft: [8, 8], paddingBottomRight: [8, Math.round(size.y * 0.55)] });
+  }, [map]);
+  // a Teach me step's tool is the one the keys move
+  useEffect(() => {
+    if (grab?.startsWith('protractor')) setActive('protractor');
+    else if (grab === 'dividers-carry') setActive('dividers');
+  }, [grab]);
+  // arrows move the tool 0.5 mm (Shift: 2 mm); [ and ] turn it 0.5° (Shift: 2°). Not while typing in a field.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (!active || t?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      const k = e.shiftKey ? 2 : 0.5;
+      const m: Record<string, [number, number, number]> = {
+        ArrowLeft: [-k, 0, 0], ArrowRight: [k, 0, 0], ArrowUp: [0, -k, 0], ArrowDown: [0, k, 0],
+        '[': [0, 0, -k], ']': [0, 0, k], '{': [0, 0, -k], '}': [0, 0, k],
+      };
+      const d = m[e.key];
+      if (!d) return;
+      e.preventDefault();
+      nudge(active, d[0], d[1], d[2]);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [active, nudge]);
   const hlLayer = useRef<L.LayerGroup | null>(null);
   const legLayer = useRef<L.LayerGroup | null>(null);
   const legIds = params.get('leg')?.split('~') ?? [];
@@ -250,33 +290,39 @@ export function VfrChartPage() {
       <div className="relative min-h-0 flex-1">
         <div ref={box} className="absolute inset-0" style={{ touchAction: 'none', background: '#fff' }} aria-label="VFR chart of Slovenia" />
         {map && (
-          <ChartTools map={map} protractor={protractor} dividers={dividers} onProtractor={setProtractor} onDividers={setDividers} guide={guide} grab={grab} />
+          <ChartTools map={map} protractor={protractor} dividers={dividers} onProtractor={onProtractor} onDividers={onDividers} guide={guide} grab={grab} />
         )}
-        {flash > 0 && (
-            <div key={flash} className="vfr-ok pointer-events-none absolute inset-0 z-[700]" role="status" aria-live="polite">
-              <div className="vfr-ok-pop absolute left-1/2 top-[18%] flex items-center gap-2 rounded-full bg-emerald-600 px-5 py-2 text-lg font-semibold text-white shadow-lg">
-                <Check className="h-5 w-5" strokeWidth={3} /> Correct!
-              </div>
+        {flash && (
+            <div key={flash.n} className={`${flash.kind === 'ok' ? 'vfr-ok' : 'vfr-shown'} pointer-events-none absolute inset-0 z-[700]`} role="status" aria-live="polite">
+              {flash.kind === 'ok' ? (
+                <div className="vfr-ok-pop absolute left-1/2 top-[18%] flex items-center gap-2 rounded-full bg-emerald-600 px-5 py-2 text-lg font-semibold text-white shadow-lg">
+                  <Check className="h-5 w-5" strokeWidth={3} /> Correct!
+                </div>
+              ) : (
+                <div className="vfr-ok-pop absolute left-1/2 top-[18%] flex items-center gap-2 rounded-full bg-sky-700 px-4 py-1.5 font-semibold text-white shadow-lg">
+                  <Eye className="h-4 w-4" /> That is how it is done. Now you try.
+                </div>
+              )}
             </div>
         )}
         <div className="absolute right-2 top-2 z-[1000] flex flex-col items-end gap-1">
           <div className="flex flex-wrap justify-end gap-1">
             <Button size="sm" variant={from ? 'default' : 'secondary'} className="shadow" onClick={() => (from ? closeLeg() : newLeg())} aria-pressed={!!from}>
-              <Route className="mr-1.5 h-4 w-4" />
-              Leg exercise
+              <Route className="h-4 w-4 sm:mr-1.5" />
+              <span className="sr-only sm:not-sr-only">Leg exercise</span>
             </Button>
             <Button size="sm" variant={protractor ? 'default' : 'secondary'} className="shadow" onClick={() => setProtractor(protractor ? null : centre())} aria-pressed={!!protractor}>
-              <Compass className="mr-1.5 h-4 w-4" />
-              Protractor
+              <Compass className="h-4 w-4 sm:mr-1.5" />
+              <span className="sr-only sm:not-sr-only">Protractor</span>
             </Button>
             <Button size="sm" variant={dividers ? 'default' : 'secondary'} className="shadow"
               onClick={() => { const c = centre(); setDividers(dividers || !c ? null : { a: { x: c.x - 3 * NM_PX, y: c.y }, b: { x: c.x + 3 * NM_PX, y: c.y } }); }} aria-pressed={!!dividers}>
-              <Spline className="mr-1.5 h-4 w-4" />
-              Dividers
+              <Spline className="h-4 w-4 sm:mr-1.5" />
+              <span className="sr-only sm:not-sr-only">Dividers</span>
             </Button>
             <Button size="sm" variant="secondary" className="shadow" onClick={() => setPanel(!panel)} aria-expanded={panel}>
-              <Layers className="mr-1.5 h-4 w-4" />
-              Layers
+              <Layers className="h-4 w-4 sm:mr-1.5" />
+              <span className="sr-only sm:not-sr-only">Layers</span>
             </Button>
           </div>
           {panel && (
@@ -299,11 +345,11 @@ export function VfrChartPage() {
           )}
         </div>
         {from && to && (
-          <div className="absolute bottom-2 left-2 z-[1000] max-h-[55%] w-[min(380px,calc(100%-16px))] overflow-auto rounded-md border bg-card p-3 shadow-lg">
+          <div className="absolute bottom-2 left-2 z-[1000] max-h-[50%] sm:max-h-[55%] w-[min(380px,calc(100%-16px))] overflow-auto rounded-md border bg-card p-3 shadow-lg">
             {teach ? (
               <TeachPanel key={`${from.id}~${to.id}`} from={from} to={to} protractor={protractor} dividers={dividers}
-                setProtractor={setProtractor} setDividers={setDividers} onHighlight={setHighlight} onGrab={setGrab} onSuccess={onSuccess}
-                onFit={(a, b) => map?.fitBounds(L.latLngBounds([map.unproject([a.x, a.y], CHART.maxZoom), map.unproject([b.x, b.y], CHART.maxZoom)]))}
+                setProtractor={setProtractor} setDividers={setDividers} onHighlight={setHighlight} onGrab={setGrab} onSuccess={onSuccess} onNudge={nudge}
+                onFit={fitClear}
                 onExit={() => setTeach(false)} onOwn={newLeg} />
             ) : (
               <LegPanel key={`${from.id}~${to.id}`} from={from} to={to} checked={checked} onCheck={() => setChecked(true)} onNew={newLeg} onClose={closeLeg} onTeach={() => setTeach(true)} />

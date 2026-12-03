@@ -211,7 +211,8 @@ export function fitFor(step: Step, c: Ctx): [Pt, Pt] | null {
   const box = (xs: number[], ys: number[], pad: number): [Pt, Pt] =>
     [{ x: Math.min(...xs) - pad, y: Math.min(...ys) - pad }, { x: Math.max(...xs) + pad, y: Math.max(...ys) + pad }];
   // the whole protractor, to read its outer scale
-  if (step.tool === 'protractor') return box([c.M.x], [c.M.y], 110 * PX_PER_MM);
+  // the whole protractor, to read its outer scale: wide while it still has to be fetched, close once it is on the mid-point
+  if (step.tool === 'protractor') return box([c.M.x], [c.M.y], (step.id === 'protractor-centre' ? 110 : 70) * PX_PER_MM);
   // the leg and the printed meridian beside it
   if (step.tool === 'dividers') return box([c.A.x, c.B.x, toChart({ lat: c.l.mid.lat, lon: Math.round(c.l.mid.lon * 4) / 4 }).x], [c.A.y, c.B.y], 25 * PX_PER_MM);
   // both isogonic lines either side of the mid-point
@@ -222,4 +223,13 @@ export function fitFor(step: Step, c: Ctx): [Pt, Pt] | null {
     return box([c.M.x, ...xs], [c.M.y], 30 * PX_PER_MM);
   }
   return null;
+}
+
+/** Move a tool by mm on paper (screen directions: +x right, +y down) and turn it by degrees clockwise. */
+export function nudgeTool<T extends Placed | Dividers>(t: T, dxMm: number, dyMm: number, dRot: number): T {
+  const dx = dxMm * PX_PER_MM, dy = dyMm * PX_PER_MM;
+  if ('rot' in t) return { ...t, x: t.x + dx, y: t.y + dy, rot: (((t.rot + dRot) % 360) + 360) % 360 } as T;
+  const m = { x: (t.a.x + t.b.x) / 2, y: (t.a.y + t.b.y) / 2 }, r = (dRot * Math.PI) / 180;
+  const turn = (q: Pt) => ({ x: m.x + (q.x - m.x) * Math.cos(r) - (q.y - m.y) * Math.sin(r) + dx, y: m.y + (q.x - m.x) * Math.sin(r) + (q.y - m.y) * Math.cos(r) + dy });
+  return { a: turn(t.a), b: turn(t.b) } as T;
 }
