@@ -41,6 +41,9 @@ function useView(map: L.Map): View {
   return v;
 }
 
+/** Told when a tool is taken hold of and let go: Teach me judges a step only once the tool is put down. */
+let holding: ((held: boolean) => void) | undefined;
+
 /** Drag with mouse, pen or finger; the handler gets the pointer in container pixels. */
 function startDrag(e: RPE<SVGElement>, map: L.Map, move: (x: number, y: number) => void) {
   e.preventDefault();
@@ -49,6 +52,7 @@ function startDrag(e: RPE<SVGElement>, map: L.Map, move: (x: number, y: number) 
   const box = el.ownerSVGElement!.getBoundingClientRect();
   el.setPointerCapture(e.pointerId);
   map.dragging.disable();
+  holding?.(true);
   // Shift held: the tool follows the pointer at a fifth of its speed, for the last millimetre or degree
   let lx = e.clientX, ly = e.clientY, vx = e.clientX - box.left, vy = e.clientY - box.top;
   const mv = (ev: PointerEvent) => {
@@ -61,6 +65,7 @@ function startDrag(e: RPE<SVGElement>, map: L.Map, move: (x: number, y: number) 
     el.removeEventListener('pointerup', up);
     el.removeEventListener('pointercancel', up);
     map.dragging.enable();
+    holding?.(false);
   };
   el.addEventListener('pointermove', mv as EventListener);
   el.addEventListener('pointerup', up);
@@ -222,15 +227,18 @@ function DividersTool({ d, v, map, onChange, grab }: { d: Dividers; v: View; map
 }
 
 /** The tools over the map: drawn in screen pixels, placed in chart pixels so they stay on their spot. */
-export const ChartTools = memo(function ChartTools({ map, protractor, dividers, onProtractor, onDividers, guide, grab }: {
+export const ChartTools = memo(function ChartTools({ map, protractor, dividers, onProtractor, onDividers, guide, grab, onHolding }: {
   map: L.Map; protractor: Placed | null; dividers: Dividers | null;
   /** A line laid over the tools, like a ruler along the leg (chart px). */
   guide?: { a: Pt; b: Pt } | null;
   /** Teach me: the part to take hold of. */
   grab?: Grab | null;
+  /** A tool has been taken hold of (true) or let go (false). */
+  onHolding?: (held: boolean) => void;
   onProtractor: (p: Placed) => void; onDividers: (d: Dividers) => void;
 }) {
   const v = useView(map);
+  useEffect(() => { holding = onHolding; return () => { holding = undefined; }; }, [onHolding]);
   if (v.zooming || (!protractor && !dividers)) return null;
   return (
     <svg className="pointer-events-none absolute inset-0 z-[600] h-full w-full select-none" style={{ fontFamily: 'inherit' }}>

@@ -25,9 +25,11 @@ const MARK: Record<Outcome, { icon: ReactNode; text: string; cls: string }> = {
 };
 
 /** "Teach me": deck 3's method for one leg, a step at a time, each step checked from what the student did. */
-export function TeachPanel({ from, to, protractor, dividers, setProtractor, setDividers, onHighlight, onFit, onGrab, onSuccess, onNudge, onExit, onOwn }: {
+export function TeachPanel({ from, to, protractor, dividers, held, setProtractor, setDividers, onHighlight, onFit, onGrab, onSuccess, onNudge, onExit, onOwn }: {
   from: ChartPoint; to: ChartPoint;
   protractor: Placed | null; dividers: Dividers | null;
+  /** The student is holding a tool: judge the step only once it is put down. */
+  held: boolean;
   setProtractor: (p: Placed | null) => void; setDividers: (d: Dividers | null) => void;
   onHighlight: (h: Highlight) => void; onExit: () => void; onOwn: () => void;
   /** Bring a box (chart px) into view. */
@@ -74,7 +76,7 @@ export function TeachPanel({ from, to, protractor, dividers, setProtractor, setD
 
   const typed = step.input ? { ...answers, [step.input.key]: draft } : answers;
   const result = step.check?.(step.input ? { ...ctx, answers: typed } : ctx);
-  const ok = !step.check || (step.input ? tried && !!result?.ok : !!result?.ok);
+  const ok = !step.check || (step.input ? tried && !!result?.ok : !held && !!result?.ok);
   // a tool step that is right only because Show me put it there; moving the tool off it makes it the student's again
   const byShow = shown && !step.input;
 
@@ -215,7 +217,7 @@ export function TeachPanel({ from, to, protractor, dividers, setProtractor, setD
           </span>
         )}
         {step.check && ok && !byShow && <span className="font-semibold text-emerald-700 dark:text-emerald-400"><Check className="mr-1 inline h-3.5 w-3.5" />Right.</span>}
-        {step.check && !ok && result?.hint && (!step.input || tried) && <span className="text-amber-800 dark:text-amber-300">{result.hint}</span>}
+        {step.check && !ok && result?.hint && (step.input ? tried : !held) && <span className="text-amber-800 dark:text-amber-300">{result.hint}</span>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant="ghost" disabled={i === 0} onClick={() => setI(i - 1)}><ArrowLeft className="mr-1 h-3.5 w-3.5" />Back</Button>

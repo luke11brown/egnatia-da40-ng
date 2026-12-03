@@ -66,6 +66,7 @@ export function VfrChartPage() {
   const [teach, setTeach] = useState(false);
   const [highlight, setHighlight] = useState<Highlight>(null);
   const [grab, setGrab] = useState<Grab | null>(null);
+  const [held, setHeld] = useState(false); // a tool is being dragged
   // Teach me: a step just went right — green for the student's own work, neutral when Show me did it (n restarts the animation)
   const [flash, setFlash] = useState<{ n: number; kind: Success } | null>(null);
   const flashTimer = useRef(0);
@@ -290,7 +291,7 @@ export function VfrChartPage() {
       <div className="relative min-h-0 flex-1">
         <div ref={box} className="absolute inset-0" style={{ touchAction: 'none', background: '#fff' }} aria-label="VFR chart of Slovenia" />
         {map && (
-          <ChartTools map={map} protractor={protractor} dividers={dividers} onProtractor={onProtractor} onDividers={onDividers} guide={guide} grab={grab} />
+          <ChartTools map={map} protractor={protractor} dividers={dividers} onProtractor={onProtractor} onDividers={onDividers} guide={guide} grab={grab} onHolding={setHeld} />
         )}
         {flash && (
             <div key={flash.n} className={`${flash.kind === 'ok' ? 'vfr-ok' : 'vfr-shown'} pointer-events-none absolute inset-0 z-[700]`} role="status" aria-live="polite">
@@ -347,7 +348,7 @@ export function VfrChartPage() {
         {from && to && (
           <div className="absolute bottom-2 left-2 z-[1000] max-h-[50%] sm:max-h-[55%] w-[min(380px,calc(100%-16px))] overflow-auto rounded-md border bg-card p-3 shadow-lg">
             {teach ? (
-              <TeachPanel key={`${from.id}~${to.id}`} from={from} to={to} protractor={protractor} dividers={dividers}
+              <TeachPanel key={`${from.id}~${to.id}`} from={from} to={to} protractor={protractor} dividers={dividers} held={held}
                 setProtractor={setProtractor} setDividers={setDividers} onHighlight={setHighlight} onGrab={setGrab} onSuccess={onSuccess} onNudge={nudge}
                 onFit={fitClear}
                 onExit={() => setTeach(false)} onOwn={newLeg} />
