@@ -37,7 +37,7 @@ export function randomLeg(rand: () => number = Math.random): [ChartPoint, ChartP
   throw new Error('no leg found');
 }
 
-/** Tolerances (instructor's ruling 2026-12-02): course ±3°, distance ±1 NM (3 % on long legs), variation ±0.5°. */
+/** Tolerances (instructor's rulings 2026-12-02/03): course ±3°; distance ±1 NM, or 3 % where that is larger (legs over 33 NM); variation ±0.5°. */
 export const TOL = { course: 3, variation: 0.5, distance: (d: number) => Math.max(1, 0.03 * d) };
 
 /** Reads a variation as a pilot writes it: "+4.8 E", "4.8E", "5° E", "−3 W", "-3". W makes it negative. */

@@ -1,0 +1,151 @@
+import { useEffect, useRef, useState, type PointerEvent as RPE } from 'react';
+import L from 'leaflet';
+import { CHART, type Pt } from '@/lib/vfr/geo';
+
+/**
+ * The navigation tools of FPL deck 3 (070 Part 3, "Constructing the route"), laid on the chart at true scale:
+ * the 128 mm transparent square protractor (our design, public/vfr/tools/protractor-128mm.svg, copied from
+ * rebuild/fpl3/work/figs/wp9/protractor_ours.svg) and a pair of dividers. Positions are kept in chart pixels,
+ * so a tool stays where it was put while the chart is panned and zoomed.
+ */
+
+/** Chart pixels per millimetre of paper: the tiles are a 300 dpi render of the 1:250 000 sheet. */
+export const PX_PER_MM = CHART.dpi / 25.4;
+/** Chart pixels per nautical mile: 1 852 m at 1:250 000 is 7.408 mm. */
+export const NM_PX = (1852 / 250) * PX_PER_MM;
+const PROTRACTOR_MM = 128;
+const BAND_MM = 12; // the scale band round the edge: where the protractor is held
+
+/** A tool laid on the chart: position in chart pixels, rotation in degrees clockwise from the sheet's up. */
+export interface Placed { x: number; y: number; rot: number }
+export interface Dividers { a: Pt; b: Pt }
+
+interface View { s: number; ox: number; oy: number; zooming: boolean }
+
+/** Chart pixels → screen pixels of the map container, kept in step with pan and zoom. */
+function useView(map: L.Map): View {
+  const zooming = useRef(false);
+  const read = (): View => {
+    const s = 2 ** (map.getZoom() - CHART.maxZoom);
+    const o = map.latLngToContainerPoint(map.unproject([0, 0], CHART.maxZoom));
+    return { s, ox: o.x, oy: o.y, zooming: zooming.current };
+  };
+  const [v, setV] = useState<View>(read);
+  useEffect(() => {
+    const upd = () => setV(read());
+    const start = () => { zooming.current = true; upd(); };
+    const end = () => { zooming.current = false; upd(); };
+    map.on('move resize viewreset', upd);
+    map.on('zoomstart', start);
+    map.on('zoomend', end);
+    return () => { map.off('move resize viewreset', upd); map.off('zoomstart', start); map.off('zoomend', end); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map]);
+  return v;
+}
+
+/** Drag with mouse, pen or finger; the handler gets the pointer in container pixels. */
+function startDrag(e: RPE<SVGElement>, map: L.Map, move: (x: number, y: number) => void) {
+  e.preventDefault();
+  e.stopPropagation();
+  const el = e.currentTarget;
+  const box = el.ownerSVGElement!.getBoundingClientRect();
+  el.setPointerCapture(e.pointerId);
+  map.dragging.disable();
+  const mv = (ev: PointerEvent) => move(ev.clientX - box.left, ev.clientY - box.top);
+  const up = () => {
+    el.removeEventListener('pointermove', mv as EventListener);
+    el.removeEventListener('pointerup', up);
+    el.removeEventListener('pointercancel', up);
+    map.dragging.enable();
+  };
+  el.addEventListener('pointermove', mv as EventListener);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+}
+const local = (e: RPE<SVGElement>) => {
+  const r = e.currentTarget.ownerSVGElement!.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+};
+
+/** Bearing of a screen vector, clockwise from the screen's up, 0–360. */
+const bearing = (dx: number, dy: number) => ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360;
+const grip = { pointerEvents: 'auto', touchAction: 'none' } as const;
+
+/** The square protractor, true size. Held by its scale band (drag to move) and turned by the N handle. */
+function Protractor({ p, v, map, onChange }: { p: Placed; v: View; map: L.Map; onChange: (p: Placed) => void }) {
+  const cx = p.x * v.s + v.ox, cy = p.y * v.s + v.oy;
+  const k = PX_PER_MM * v.s; // screen px per mm
+  const h = (PROTRACTOR_MM / 2) * k, i = h - BAND_MM * k;
+  const move = (e: RPE<SVGElement>) => {
+    const s0 = local(e), px = p.x, py = p.y;
+    startDrag(e, map, (x, y) => onChange({ ...p, x: px + (x - s0.x) / v.s, y: py + (y - s0.y) / v.s }));
+  };
+  const turn = (e: RPE<SVGElement>) => startDrag(e, map, (x, y) => onChange({ ...p, rot: bearing(x - cx, y - cy) }));
+  return (
+    <g transform={`translate(${cx} ${cy}) rotate(${p.rot})`} aria-label="Protractor">
+      <image href={`${import.meta.env.BASE_URL}vfr/tools/protractor-128mm.svg`} x={-h} y={-h} width={2 * h} height={2 * h} />
+      <path d={`M${-h} ${-h}H${h}V${h}H${-h}Z M${-i} ${-i}V${i}H${i}V${-i}Z`} fill="rgba(0,0,0,0.001)" fillRule="evenodd"
+        style={{ ...grip, cursor: 'move' }} onPointerDown={move} />
+      <circle r={Math.max(10, 3 * k)} fill="rgba(0,0,0,0.001)" style={{ ...grip, cursor: 'move' }} onPointerDown={move} />
+      <g style={{ ...grip, cursor: 'grab' }} onPointerDown={turn} aria-label="Turn the protractor">
+        <line x1={0} y1={-h} x2={0} y2={-h - 14} stroke="#dc2626" strokeWidth={1.5} />
+        <circle cy={-h - 26} r={13} fill="#dc2626" />
+        <text y={-h - 22} textAnchor="middle" fontSize={11} fontWeight={700} fill="#fff">N</text>
+      </g>
+    </g>
+  );
+}
+
+/** A pair of dividers: drag a point to open them, drag the hinge to carry them. */
+function DividersTool({ d, v, map, onChange }: { d: Dividers; v: View; map: L.Map; onChange: (d: Dividers) => void }) {
+  const A = { x: d.a.x * v.s + v.ox, y: d.a.y * v.s + v.oy };
+  const B = { x: d.b.x * v.s + v.ox, y: d.b.y * v.s + v.oy };
+  const span = Math.hypot(B.x - A.x, B.y - A.y);
+  const nx = span ? -(B.y - A.y) / span : 0, ny = span ? (B.x - A.x) / span : -1;
+  const up = ny > 0 ? -1 : 1; // hinge above the points
+  const hh = Math.max(46, 0.6 * span);
+  const H = { x: (A.x + B.x) / 2 + nx * hh * up, y: (A.y + B.y) / 2 + ny * hh * up };
+  const leg = (T: Pt) => {
+    const lx = T.x - H.x, ly = T.y - H.y, l = Math.hypot(lx, ly) || 1, wx = (-ly / l) * 6, wy = (lx / l) * 6;
+    return `M${H.x + wx} ${H.y + wy}L${T.x} ${T.y}L${H.x - wx} ${H.y - wy}Z`;
+  };
+  const tip = (which: 'a' | 'b') => (e: RPE<SVGElement>) => {
+    const s0 = local(e), p0 = d[which];
+    startDrag(e, map, (x, y) => onChange({ ...d, [which]: { x: p0.x + (x - s0.x) / v.s, y: p0.y + (y - s0.y) / v.s } }));
+  };
+  const carry = (e: RPE<SVGElement>) => {
+    const s0 = local(e), a0 = d.a, b0 = d.b;
+    startDrag(e, map, (x, y) => {
+      const dx = (x - s0.x) / v.s, dy = (y - s0.y) / v.s;
+      onChange({ a: { x: a0.x + dx, y: a0.y + dy }, b: { x: b0.x + dx, y: b0.y + dy } });
+    });
+  };
+  return (
+    <g aria-label="Dividers">
+      {[A, B].map((T, j) => <path key={j} d={leg(T)} fill="#94a3b8" stroke="#0f172a" strokeWidth={1.4} />)}
+      <circle cx={H.x} cy={H.y} r={11} fill="#475569" stroke="#0f172a" strokeWidth={1.5} style={{ ...grip, cursor: 'move' }} onPointerDown={carry} />
+      {([['a', A], ['b', B]] as const).map(([w, T]) => (
+        <g key={w}>
+          <circle cx={T.x} cy={T.y} r={14} fill="rgba(0,0,0,0.001)" style={{ ...grip, cursor: 'crosshair' }} onPointerDown={tip(w)} />
+          <circle cx={T.x} cy={T.y} r={2.6} fill="#dc2626" stroke="#fff" strokeWidth={0.8} pointerEvents="none" />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/** The tools over the map: drawn in screen pixels, placed in chart pixels so they stay on their spot. */
+export function ChartTools({ map, protractor, dividers, onProtractor, onDividers }: {
+  map: L.Map; protractor: Placed | null; dividers: Dividers | null;
+  onProtractor: (p: Placed) => void; onDividers: (d: Dividers) => void;
+}) {
+  const v = useView(map);
+  if (v.zooming || (!protractor && !dividers)) return null;
+  return (
+    <svg className="pointer-events-none absolute inset-0 z-[600] h-full w-full select-none" style={{ fontFamily: 'inherit' }}>
+      {protractor && <Protractor p={protractor} v={v} map={map} onChange={onProtractor} />}
+      {dividers && <DividersTool d={dividers} v={v} map={map} onChange={onDividers} />}
+    </svg>
+  );
+}
