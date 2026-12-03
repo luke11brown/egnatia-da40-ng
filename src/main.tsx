@@ -7,6 +7,7 @@ import { CalculatorPage } from '@/pages/CalculatorPage'
 import { LearnPage } from '@/pages/LearnPage'
 import { PerformancePage } from '@/pages/PerformancePage'
 import { CR3Page } from '@/pages/CR3Page'
+import { PracticePage } from '@/pages/PracticePage'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -17,6 +18,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/learn" element={<LearnPage />} />
         <Route path="/performance" element={<PerformancePage />} />
         <Route path="/cr3" element={<CR3Page />} />
+        <Route path="/practice" element={<PracticePage />} />
       </Routes>
     </HashRouter>
   </StrictMode>,

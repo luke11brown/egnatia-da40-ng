@@ -20,7 +20,7 @@ export const RESERVE_FF_USG = 4.0;
 
 // ── ISA deviation bracket lookup ──────────────────────────────────
 
-const ISA_DEVS: CruiseIsaDev[] = [-10, 0, 10, 30];
+const ISA_DEVS: CruiseIsaDev[] = [-10, 0, 10, 20, 30];
 
 function findIsaDevBracket(
   isaDev: number,

@@ -2,49 +2,41 @@ import { useState, useCallback } from 'react';
 
 interface ZoomPanState {
   scale: number;
-  /** Pan as fraction -1 to 1 (0 = centered) */
-  panX: number;
-  panY: number;
+  /** offset of the dial's centre from the viewport's centre, in screen pixels */
+  x: number;
+  y: number;
 }
 
 const MIN_SCALE = 1;
 const MAX_SCALE = 4;
-const ZOOM_STEP = 0.1;
+const ZOOM_STEP = 1.25;
+
+/** keep the zoomed dial covering the whole viewport (no empty edges) */
+function clamp(s: ZoomPanState, size: number): ZoomPanState {
+  const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, s.scale));
+  const m = (size * (scale - 1)) / 2;
+  return { scale, x: Math.max(-m, Math.min(m, s.x)), y: Math.max(-m, Math.min(m, s.y)) };
+}
 
 export function useZoomPan(size: number) {
-  const [state, setState] = useState<ZoomPanState>({ scale: 1, panX: 0, panY: 0 });
+  const [state, setState] = useState<ZoomPanState>({ scale: 1, x: 0, y: 0 });
 
-  const reset = useCallback(() => setState({ scale: 1, panX: 0, panY: 0 }), []);
+  const reset = useCallback(() => setState({ scale: 1, x: 0, y: 0 }), []);
 
-  const zoomIn = useCallback(() => {
-    setState((s) => ({
-      ...s,
-      scale: Math.min(MAX_SCALE, s.scale + ZOOM_STEP),
-    }));
-  }, []);
+  /** zoom by a factor, keeping the point (px, py) — relative to the viewport centre — where it is */
+  const zoomAt = useCallback(
+    (factor: number, px = 0, py = 0) =>
+      setState((s) => {
+        const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, s.scale * factor));
+        const k = scale / s.scale;
+        return clamp({ scale, x: px - (px - s.x) * k, y: py - (py - s.y) * k }, size);
+      }),
+    [size],
+  );
+  const zoomIn = useCallback(() => zoomAt(ZOOM_STEP), [zoomAt]);
+  const zoomOut = useCallback(() => zoomAt(1 / ZOOM_STEP), [zoomAt]);
+  const panBy = useCallback((dx: number, dy: number) => setState((s) => clamp({ ...s, x: s.x + dx, y: s.y + dy }, size)), [size]);
 
-  const zoomOut = useCallback(() => {
-    setState((s) => {
-      const newScale = Math.max(MIN_SCALE, s.scale - ZOOM_STEP);
-      if (newScale <= 1) return { scale: 1, panX: 0, panY: 0 };
-      return { ...s, scale: newScale };
-    });
-  }, []);
-
-  const setPanX = useCallback((panX: number) => {
-    setState((s) => ({ ...s, panX }));
-  }, []);
-
-  const setPanY = useCallback((panY: number) => {
-    setState((s) => ({ ...s, panY }));
-  }, []);
-
-  // Convert normalized pan (-1..1) to actual pixels based on current zoom & size
-  const maxOffset = size * (state.scale - 1) / 2;
-  const x = state.panX * maxOffset;
-  const y = state.panY * maxOffset;
-
-  const transform = `translate(${x}px, ${y}px) scale(${state.scale})`;
-
-  return { state, reset, zoomIn, zoomOut, setPanX, setPanY, transform };
+  const transform = `translate(${state.x}px, ${state.y}px) scale(${state.scale})`;
+  return { state, reset, zoomIn, zoomOut, zoomAt, panBy, transform, maxScale: MAX_SCALE };
 }

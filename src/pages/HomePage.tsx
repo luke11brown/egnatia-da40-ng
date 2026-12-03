@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Scale, Gauge, Compass } from 'lucide-react';
+import { Scale, Gauge, Compass, Target } from 'lucide-react';
 
 const cards = [
   {
@@ -20,6 +20,12 @@ const cards = [
     title: 'CR-3 Flight Computer',
     description: 'Interactive calculator and wind side emulator',
   },
+  {
+    to: '/practice',
+    icon: Target,
+    title: 'Performance practice',
+    description: 'Diamond DA40 NG — read the tables and work the corrections, then check yourself',
+  },
 ];
 
 export function HomePage() {
@@ -29,7 +35,7 @@ export function HomePage() {
         <h1 className="text-3xl font-bold tracking-tight">Flight Training Tools</h1>
       </div>
 
-      <div className="grid w-full max-w-2xl gap-4 sm:grid-cols-3">
+      <div className="grid w-full max-w-2xl gap-4 sm:grid-cols-2">
         {cards.map(({ to, icon: Icon, title, description }) => (
           <Link
             key={to}

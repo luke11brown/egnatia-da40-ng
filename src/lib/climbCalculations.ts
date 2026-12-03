@@ -99,7 +99,7 @@ function calculateGradient(roc: number, tas: number): number {
 /**
  * Look up ROC from a set of weight tables with full interpolation detail.
  */
-function lookupRoc(
+export function lookupRoc(
   tables: ClimbRocTable[],
   mass: number,
   pa: number,

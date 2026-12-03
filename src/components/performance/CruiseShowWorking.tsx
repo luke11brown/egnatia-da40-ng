@@ -4,7 +4,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { CruiseResult, CruiseInputs, CruiseIsaDev, ClimbSegmentResult } from '@/lib/types';
 import { cruisePerformanceTable } from '@/data/performance/cruisePerformance';
 
-const ISA_DEVS: CruiseIsaDev[] = [-10, 0, 10, 30];
+const ISA_DEVS: CruiseIsaDev[] = [-10, 0, 10, 20, 30];
 
 interface CruiseShowWorkingProps {
   result: CruiseResult;

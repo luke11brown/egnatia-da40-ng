@@ -209,11 +209,11 @@ describe('warnings', () => {
 
 describe('power-limited conditions', () => {
   it('returns reduced ff at ISA+30 high altitude', () => {
-    // PA 14000, ISA+30: 92% → ff=7.6 (not 8.4)
+    // PA 14000, ISA+30: the AFM (p. 5-27) gives 80 % power, ff 7.1, TAS 147 (not 8.4)
     // ISA at 14000 = 15-28 = -13. OAT for ISA+30 = -13+30 = 17.
     const r = calc({ cruiseAltitude: 14000, oat: 17, power: 92 });
-    expect(r.fuelFlow).toBeCloseTo(7.6, 1);
-    expect(r.tas).toBeCloseTo(149, 0);
+    expect(r.fuelFlow).toBeCloseTo(7.1, 1);
+    expect(r.tas).toBeCloseTo(147, 0);
   });
 
   it('75% still achievable at PA 14000 ISA+30', () => {
