@@ -7,7 +7,6 @@
  */
 import {
   calculateTakeoff,
-  densityAltitude,
   isaTemperature,
   pressureAltitude,
   windComponents,
@@ -92,6 +91,27 @@ export interface Exercise {
   cr3?: Cr3Steps;
   steps: Step[];
   working: string[];
+  /** the task's inputs (with any drawn declared distances): builds the same exercise again, and makes the share link */
+  params: Params;
+}
+
+/** The inputs of a task, by field key. Numbers, or the value of a choice. */
+export type Params = Record<string, number | string>;
+
+/** One input of a task, for the "Enter your own task" form and for checking a shared link. */
+export interface Field {
+  key: string;
+  label: string;
+  unit?: string;
+  /** a number field: the range the table or graph covers */
+  min?: number;
+  max?: number;
+  /** a choice field */
+  options?: { value: string; label: string }[];
+  /** may be left empty: that part of the exercise is then left out */
+  optional?: boolean;
+  /** can be negative: phones get a keyboard with a minus sign */
+  signed?: boolean;
 }
 
 export interface Drill {
@@ -99,7 +119,10 @@ export interface Drill {
   name: string;
   /** button group on the page */
   group: 'calc' | 'afm' | 'graph';
+  fields: Field[];
   generate: (seed: number) => Exercise;
+  /** an own task: the exercise, or the reason these numbers cannot be worked */
+  build: (p: Params) => Exercise | string;
 }
 
 // ── helpers ───────────────────────────────────────────────────────
@@ -188,58 +211,152 @@ function retry<T>(seed: number, make: (r: ReturnType<typeof rng>) => T | null): 
   throw new Error('no valid exercise found');
 }
 
+type Rng = ReturnType<typeof rng>;
+/** r is null for an own task: a string is then the reason it cannot be worked. With r (a random task) a string means "draw again". */
+type Make = (p: Params, r: Rng | null) => Omit<Exercise, 'params'> | string;
+/** a random-only rejection: the numbers are fine, the exercise would just not be a good one */
+const AGAIN = 'again';
+
+const N = (p: Params, k: string) => Number(p[k]);
+const has = (p: Params, k: string) => p[k] !== undefined && p[k] !== '';
+const fmt = (v: number) => minus(v.toLocaleString('en-GB', { maximumFractionDigits: 2 }));
+
+/** Read and check typed or linked values against the fields. Every problem is listed, by field. */
+export function readFields(fields: Field[], raw: Record<string, string | number | undefined>, parse: (t: string) => number): { p: Params; errors: string[] } {
+  const p: Params = {};
+  const errors: string[] = [];
+  for (const f of fields) {
+    const v = raw[f.key];
+    const t = v === undefined ? '' : String(v).trim();
+    if (f.options) {
+      if (!f.options.some((o) => o.value === t)) errors.push(`${f.label}: choose one of ${f.options.map((o) => o.label).join(', ')}.`);
+      else p[f.key] = t;
+      continue;
+    }
+    if (t === '') { if (!f.optional) errors.push(`${f.label}: enter a number.`); continue; }
+    const n = typeof v === 'number' ? v : parse(t);
+    if (!Number.isFinite(n)) { errors.push(`${f.label}: "${t}" is not a number.`); continue; }
+    if ((f.min !== undefined && n < f.min) || (f.max !== undefined && n > f.max)) {
+      errors.push(`${f.label} ${fmt(n)}${f.unit ? ` ${f.unit}` : ''} is outside ${fmt(f.min ?? -Infinity)} to ${fmt(f.max ?? Infinity)}${f.unit ? ` ${f.unit}` : ''}.`);
+      continue;
+    }
+    p[f.key] = n === 0 ? 0 : n;   // no −0
+  }
+  return { p, errors };
+}
+
+function makeDrill(d: { id: string; name: string; group: Drill['group']; fields: Field[]; draw: (r: Rng) => Params | null; make: Make }): Drill {
+  const run = (p: Params, r: Rng | null): Exercise | string => {
+    const q = { ...p };
+    const e = d.make(q, r);
+    return typeof e === 'string' ? e : { ...e, params: q };
+  };
+  return {
+    id: d.id, name: d.name, group: d.group, fields: d.fields,
+    generate: (seed) => retry(seed, (r) => {
+      const p = d.draw(r);
+      if (!p) return null;
+      const e = run(p, r);
+      return typeof e === 'string' ? null : e;
+    }),
+    build: (p) => run(p, null),
+  };
+}
+
+// ── fields used by several exercises ──
+const num = (key: string, label: string, unit: string, min: number, max: number, more: Partial<Field> = {}): Field => ({ key, label, unit, min, max, ...more });
+const choice = (key: string, label: string, options: [string, string][]): Field => ({ key, label, options: options.map(([value, l]) => ({ value, label: l })) });
+const WIND_FIELDS = (max: number): Field[] => [choice('wk', 'Wind', [['head', 'headwind'], ['tail', 'tailwind']]), num('wind', 'Wind component', 'kt', 0, max)];
+/** + headwind, − tailwind */
+const headOf = (p: Params) => (p.wk === 'tail' ? -1 : 1) * N(p, 'wind');
+const windOf = (hw: number): Params => ({ wk: hw < 0 ? 'tail' : 'head', wind: Math.abs(hw) });
+/** the calculation's red warnings, or for a random task "draw again" */
+const warn = (r: Rng | null, ws: { level: string; message: string }[]) => (r ? AGAIN : ws.map((w) => w.message).join(' '));
+
 // ── 1. Pressure and density altitude ─────────────────────────────
 
-const altitudeDrill: Drill = {
+/** ISA density ratio at a pressure altitude, and the density altitude of a density ratio */
+const sigmaOf = (pa: number, oat: number) => (Math.pow(1 - 6.8756e-6 * pa, 5.2559) * 288.15) / (oat + 273.15);
+const daOf = (pa: number, oat: number) => 145442.16 * (1 - Math.pow(sigmaOf(pa, oat), 0.234969));
+/** true altitude (CR-3 altitude window): the height above the station scales with OAT / ISA temperature, in kelvin */
+const taOf = (pa: number, oat: number, ia: number, elev: number) => elev + (ia - elev) * ((oat + 273.15) / (isaTemperature(pa) + 273.15));
+
+const altitudeDrill = makeDrill({
   id: 'altitude',
-  name: 'Pressure and density altitude',
+  name: 'Pressure, density and true altitude',
   group: 'calc',
-  generate: (seed) =>
-    retry(seed, (r) => {
-      const elev = r.int(0, 3000, 50);
-      const qnh = r.int(995, 1030);
-      const pa = pressureAltitude(elev, qnh);
+  fields: [
+    num('elev', 'Elevation of the QNH station', 'ft', -1500, 15000, { signed: true }), num('qnh', 'QNH', 'hPa', 900, 1100),
+    num('ia', 'Altimeter reading on QNH', 'ft', -1000, 25000, { signed: true }), num('oat', 'OAT at that level', '°C', -60, 60, { signed: true }),
+  ],
+  draw: (r) => {
+    const elev = r.int(0, 3000, 50);
+    const qnh = r.int(995, 1030);
+    const ia = r.int(Math.ceil((elev + 2000) / 500) * 500, 10000, 500);
+    return { elev, qnh, ia, oat: Math.round(isaTemperature(pressureAltitude(ia, qnh))) + r.int(-15, 20) };
+  },
+  make: (p) => {
+      const elev = N(p, 'elev'), qnh = N(p, 'qnh'), ia = N(p, 'ia'), oat = N(p, 'oat');
+      if (ia <= elev) return 'The altimeter reading must be above the station elevation: true altitude is worked from the height above the station.';
+      const pa = pressureAltitude(ia, qnh);
       const isa = isaTemperature(pa);
-      const oat = Math.round(isa) + r.int(-10, 20);
-      const da = densityAltitude(pa, oat);
+      const da = daOf(pa, oat);
+      const ta = taOf(pa, oat, ia, elev);
+      const ratio = (oat + 273.15) / (isa + 273.15);
       return {
-        title: 'Pressure altitude, ISA temperature and density altitude',
-        given: [`Aerodrome elevation ${n0(elev)} ft`, `QNH ${qnh} hPa`, `OAT ${n0(oat)} °C`],
+        title: 'Pressure, density and true altitude (CR-3)',
+        given: [`Altimeter set to QNH ${qnh} hPa reads ${n0(ia)} ft`, `QNH station elevation ${n0(elev)} ft`, `OAT at this level ${n0(oat)} °C`],
+        rules: [
+          'Pressure altitude: 1 hPa = 30 ft. ISA: 15 °C at sea level, minus 2 °C per 1,000 ft.',
+          'Density altitude on the CR-3 calculator side: set the pressure altitude against the OAT in the airspeed window, then read the density altitude in its window. (Check: + 120 ft for each °C above ISA.)',
+          'True altitude on the CR-3: set the pressure altitude against the OAT in the altitude window. Opposite the height above the station (altimeter reading − station elevation) on the inner scale, read the true height above the station on the outer scale. Add the station elevation.',
+        ],
+        links: [{ label: 'Open the CR-3 emulator (calculator side)', to: '/cr3', side: 'calculator' }],
         tables: [],
         steps: [
           { label: 'Pressure altitude', unit: 'ft', answer: pa, tol: 10, dp: 0, signed: true },
           { label: 'ISA temperature at that pressure altitude', unit: '°C', answer: isa, tol: 0.5, dp: 1, signed: true, from: (o) => 15 - (2 * o[0]) / 1000 },
-          { label: 'Density altitude', unit: 'ft', answer: da, tol: 100, dp: 0, signed: true, from: (o) => o[0] + 120 * (oat - o[1]) },
+          { label: 'Density altitude (CR-3)', unit: 'ft', answer: da, tol: 100, dp: 0, signed: true, from: (o) => daOf(o[0], oat) },
+          { label: 'True altitude (CR-3)', unit: 'ft', answer: ta, tol: Math.max(50, 0.01 * (ia - elev)), dp: 0, signed: true, from: (o) => taOf(o[0], oat, ia, elev) },
         ],
         working: [
-          'Rules: 1 hPa = 30 ft; ISA is 15 °C at sea level, minus 2 °C per 1,000 ft; density altitude adds 120 ft for each °C above ISA.',
-          `Pressure altitude = ${n0(elev)} + 30 × (1013 − ${qnh}) = ${n0(elev)} ${30 * (1013 - qnh) >= 0 ? '+' : '−'} ${n0(Math.abs(30 * (1013 - qnh)))} = ${n0(pa)} ft`,
-          `ISA temperature = 15 − 2 × ${n0(pa)} / 1,000 = ${n1(isa)} °C`,
-          `ISA deviation = ${n0(oat)} − (${n1(isa)}) = ${n1(oat - isa)} °C`,
-          `Density altitude = ${n0(pa)} + 120 × (${n1(oat - isa)}) = ${n0(da)} ft`,
+          `Pressure altitude = ${n0(ia)} + 30 × (1013 − ${qnh}) = ${n0(ia)} ${30 * (1013 - qnh) >= 0 ? '+' : '−'} ${n0(Math.abs(30 * (1013 - qnh)))} = ${n0(pa)} ft`,
+          `ISA temperature = 15 − 2 × ${n0(pa)} / 1,000 = ${n1(isa)} °C, so ISA deviation = ${n0(oat)} − (${n1(isa)}) = ${n1(oat - isa)} °C`,
+          `CR-3 airspeed window: ${n0(pa)} ft against ${n0(oat)} °C. Density altitude window: ${n0(da)} ft. (Rule of thumb: ${n0(pa)} + 120 × (${n1(oat - isa)}) = ${n0(pa + 120 * (oat - isa))} ft, close but less exact.)`,
+          `Height above the station = ${n0(ia)} − ${n0(elev)} = ${n0(ia - elev)} ft.`,
+          `CR-3 altitude window: ${n0(pa)} ft against ${n0(oat)} °C. Opposite ${n0(ia - elev)} on the inner scale read ${n0(ta - elev)} ft on the outer scale. True altitude = ${n0(ta - elev)} + ${n0(elev)} = ${n0(ta)} ft.`,
+          `Check by calculation: true height = ${n0(ia - elev)} × (${n0(oat)} + 273) / (${n1(isa)} + 273) = ${n0(ia - elev)} × ${ratio.toFixed(3)} = ${n0(ta - elev)} ft. ${oat < isa ? 'Colder than ISA: you are lower than the altimeter shows.' : oat > isa ? 'Warmer than ISA: you are higher than the altimeter shows.' : ''}`,
         ],
       };
-    }),
-};
+  },
+});
 
 // ── 2. Wind components ───────────────────────────────────────────
 
 const pad3 = (d: number) => String(Math.round(((d % 360) + 360) % 360) || 360).padStart(3, '0');
 const CR3_LINK = [{ label: 'Open the CR-3 emulator (wind side)', to: '/cr3' }];
 
-const windDrill: Drill = {
+/** wind direction relative to a heading, −180 to 180 (+ = from the right) */
+const relTo = (dir: number, hdg: number) => ((((dir - hdg) % 360) + 540) % 360) - 180;
+
+const windDrill = makeDrill({
   id: 'wind',
   name: 'Wind components (CR-3)',
   group: 'calc',
-  generate: (seed) =>
-    retry(seed, (r) => {
-      const rwy = r.int(1, 36);
+  fields: [num('rwy', 'Runway (number)', '', 1, 36), num('wdir', 'Wind direction', '°', 1, 360), num('spd', 'Wind speed', 'kt', 1, 60)],
+  draw: (r) => {
+    const rwy = r.int(1, 36);
+    const angle = r.int(10, 170, 5) * r.pick([1, -1]);
+    return { rwy, wdir: Number(pad3(rwy * 10 + angle)), spd: r.int(10, 40, 5) };
+  },
+  make: (p, r) => {
+      const rwy = N(p, 'rwy'), dir = N(p, 'wdir'), spd = N(p, 'spd');
+      if (!Number.isInteger(rwy)) return 'Runway: enter a whole runway number, 1 to 36.';
       const hdg = rwy * 10;
-      const angle = r.int(10, 170, 5) * r.pick([1, -1]);
-      const dir = Number(pad3(hdg + angle));
-      const spd = r.int(10, 40, 5);
+      const angle = relTo(dir, hdg);
       const { headwind, crosswind } = windComponents(dir, spd, hdg);
-      if (Math.abs(headwind) < 1) return null;
+      if (r && Math.abs(headwind) < 1) return AGAIN;
+      if (crosswind < 0.5) return 'The wind is straight along the runway, so there is no crosswind and no side to name. Change the wind direction.';
       const side = angle > 0 ? 'right' : 'left';
       const tail = headwind < 0;
       const theta = Math.abs(angle) > 90 ? 180 - Math.abs(angle) : Math.abs(angle);
@@ -264,25 +381,31 @@ const windDrill: Drill = {
           `Check by calculation. Angle between the wind and the runway: ${theta}°${tail ? ' (the wind is from behind, so it is a tailwind)' : ''}. Crosswind = ${spd} × sin ${theta}° = ${n1(crosswind)} kt; ${tail ? 'tailwind' : 'headwind'} = ${spd} × cos ${theta}° = ${n1(Math.abs(headwind))} kt.`,
         ],
       };
-    }),
-};
+  },
+});
 
-const wcaDrill: Drill = {
+const wcaDrill = makeDrill({
   id: 'wca',
   name: 'Wind correction angle (CR-3)',
   group: 'calc',
-  generate: (seed) =>
-    retry(seed, (r) => {
-      const tc = r.int(5, 360, 5);
-      const tas = r.int(95, 140, 5);
-      const ws = r.int(10, 35, 5);
-      const rel = r.int(20, 160, 10) * r.pick([1, -1]);
-      const wd = Number(pad3(tc + rel));
+  fields: [num('tc', 'True course', '°', 1, 360), num('tas', 'TAS', 'kt', 50, 250), num('wd', 'Wind direction (true)', '°', 1, 360), num('ws', 'Wind speed', 'kt', 1, 100)],
+  draw: (r) => {
+    const tc = r.int(5, 360, 5);
+    const tas = r.int(95, 140, 5);
+    const ws = r.int(10, 35, 5);
+    const rel = r.int(20, 160, 10) * r.pick([1, -1]);
+    return { tc, tas, wd: Number(pad3(tc + rel)), ws };
+  },
+  make: (p, r) => {
+      const tc = N(p, 'tc'), tas = N(p, 'tas'), wd = N(p, 'wd'), ws = N(p, 'ws');
+      const rel = relTo(wd, tc);
       const rad = (rel * Math.PI) / 180;
       const xw = ws * Math.sin(rad);              // + = from the right
       const hw = ws * Math.cos(rad);              // + = headwind
+      if (Math.abs(xw) >= tas) return `The crosswind (${n0(Math.abs(xw))} kt) is as strong as the TAS (${tas} kt): no heading holds this course.`;
+      if (Math.abs(xw) < 0.5) return 'The wind is straight along the course: there is no drift to correct. Change the wind direction.';
       const wca = (Math.asin(xw / tas) * 180) / Math.PI;
-      if (Math.abs(wca) < 3) return null;
+      if (r && Math.abs(wca) < 3) return AGAIN;
       const etas = tas * Math.cos((wca * Math.PI) / 180);
       const gs = etas - hw;
       const th = (((tc + wca) % 360) + 360) % 360;
@@ -314,8 +437,8 @@ const wcaDrill: Drill = {
           `True heading = TC + WCA = ${pad3(tc)} ${wca < 0 ? '−' : '+'} ${n0(Math.abs(wca))} = ${pad3(th)}°.`,
         ],
       };
-    }),
-};
+  },
+});
 
 // ── 3 and 4. Take-off and landing distance ───────────────────────
 
@@ -429,18 +552,33 @@ function carry(baseGr: number, baseD50: number, gr: number, d50: number) {
 
 // ── Runway fit (Part NCO: the corrected distances against the declared distances, no factor on top) ──
 
-type Rng = ReturnType<typeof rng>;
 const FIT_RULE = 'Runway fit (Part NCO, no regulatory factor): the corrected ground roll must fit in the TORA and the corrected distance over 50 ft in the TODA; on landing, the corrected landing distance from 50 ft must fit in the LDA. Margin = declared distance − required distance (negative = it does not fit).';
 const fitWord = (m: number) => (m >= 0 ? 'fits' : 'does NOT fit');
 const margin = (m: number, unit: string) => `${m >= 0 ? '+' : '−'}${n0(Math.abs(m))} ${unit}`;
 
-/** Take-off: TODA drawn around the distance over 50 ft, TORA = TODA − clearway. Null if a margin is too close to call. */
-function takeoffFit(r: Rng, unit: 'm' | 'ft', gr: number, d50: number, grTol: number, d50Tol: number, grStep: number, d50Step: number, first: number) {
-  const q = unit === 'm' ? 10 : 50;
-  const toda = Math.round((d50 * r.pick([0.86, 0.92, 1.1, 1.18, 1.3, 1.5])) / q) * q;
-  const tora = toda - (unit === 'm' ? r.pick([0, 0, 60, 100]) : r.pick([0, 0, 200, 300]));
+/** an own task without declared distances: no runway-fit part */
+const NO_FIT = { given: null as string | null, steps: [] as Step[], working: [] as string[] };
+const fitRules = (fit: { given: string | null }) => (fit.given ? [FIT_RULE] : []);
+
+/**
+ * Take-off: random tasks draw the TODA around the distance over 50 ft (TORA = TODA − clearway) and store them in p;
+ * own tasks use the TORA and TODA typed, or leave the part out. A string: the reason, or "draw again".
+ */
+function takeoffFit(r: Rng | null, p: Params, unit: 'm' | 'ft', gr: number, d50: number, grTol: number, d50Tol: number, grStep: number, d50Step: number, first: number) {
+  let tora: number, toda: number;
+  if (r) {
+    const q = unit === 'm' ? 10 : 50;
+    toda = Math.round((d50 * r.pick([0.86, 0.92, 1.1, 1.18, 1.3, 1.5])) / q) * q;
+    tora = toda - (unit === 'm' ? r.pick([0, 0, 60, 100]) : r.pick([0, 0, 200, 300]));
+    if (Math.abs(tora - gr) < 1.5 * grTol || Math.abs(toda - d50) < 1.5 * d50Tol) return AGAIN;
+    p.tora = tora; p.toda = toda;
+  } else {
+    if (!has(p, 'tora') && !has(p, 'toda')) return NO_FIT;
+    if (!has(p, 'tora') || !has(p, 'toda')) return 'Enter both the TORA and the TODA, or leave both empty.';
+    tora = N(p, 'tora'); toda = N(p, 'toda');
+    if (tora > toda) return 'The TORA cannot be longer than the TODA (TODA = TORA + clearway).';
+  }
   const mR = tora - gr, mD = toda - d50;
-  if (Math.abs(mR) < 1.5 * grTol || Math.abs(mD) < 1.5 * d50Tol) return null;
   const ok = mR >= 0 && mD >= 0;
   return {
     given: `Declared distances: TORA ${n0(tora)} ${unit}, TODA ${n0(toda)} ${unit}`,
@@ -455,15 +593,22 @@ function takeoffFit(r: Rng, unit: 'm' | 'ft', gr: number, d50: number, grTol: nu
       `TODA ${n0(toda)} − distance over 50 ft ${n0(d50)} = ${margin(mD, unit)}: ${fitWord(mD)}.`,
       ok ? 'Both fit: take-off possible.' : 'At least one does not fit: take-off NOT possible on this runway.',
     ],
-  };
+  } as { given: string | null; steps: Step[]; working: string[] };
 }
 
-/** Landing: LDA drawn around the landing distance from 50 ft. */
-function landingFit(r: Rng, unit: 'm' | 'ft', ld: number, tol: number, ldStep: number, first: number) {
-  const q = unit === 'm' ? 10 : 50;
-  const lda = Math.round((ld * r.pick([0.86, 0.92, 1.1, 1.18, 1.3, 1.5])) / q) * q;
+/** Landing: random tasks draw the LDA around the landing distance from 50 ft; own tasks use the LDA typed, or leave the part out. */
+function landingFit(r: Rng | null, p: Params, unit: 'm' | 'ft', ld: number, tol: number, ldStep: number, first: number) {
+  let lda: number;
+  if (r) {
+    const q = unit === 'm' ? 10 : 50;
+    lda = Math.round((ld * r.pick([0.86, 0.92, 1.1, 1.18, 1.3, 1.5])) / q) * q;
+    if (Math.abs(lda - ld) < 1.5 * tol) return AGAIN;
+    p.lda = lda;
+  } else {
+    if (!has(p, 'lda')) return NO_FIT;
+    lda = N(p, 'lda');
+  }
   const m = lda - ld;
-  if (Math.abs(m) < 1.5 * tol) return null;
   return {
     given: `Declared distance: LDA ${n0(lda)} ${unit}`,
     steps: [
@@ -475,21 +620,29 @@ function landingFit(r: Rng, unit: 'm' | 'ft', ld: number, tol: number, ldStep: n
       `LDA ${n0(lda)} − landing distance ${n0(ld)} = ${margin(m, unit)}: ${fitWord(m)}.`,
       m >= 0 ? 'Landing possible.' : 'Landing NOT possible on this runway.',
     ],
-  };
+  } as { given: string | null; steps: Step[]; working: string[] };
 }
 
-const takeoffDrill: Drill = {
+const NO_AFM_DATA = 'The AFM table has no data at this pressure altitude and OAT (hatched cells). Choose a lower altitude or temperature.';
+const tableMass = (ts: { weight: number }[]) => choice('mass', 'Mass (AFM table)', ts.map((t) => [String(t.weight), `${t.weight} kg`]));
+
+const takeoffDrill = makeDrill({
   id: 'takeoff',
   group: 'afm',
   name: 'Take-off distance',
-  generate: (seed) =>
-    retry(seed, (r) => {
-      const t = r.pick(takeoffTables);
-      const pa = r.int(0, 8000, 500);
-      const oat = r.int(0, 40, 5);
-      const surface = r.pick(['paved', 'paved', 'grass'] as const);
-      const slope = r.pick([0, 0, 1, 2]);
-      const hw = r.pick([0, 5, 10, 15, 20, -2, -4]);
+  fields: [
+    tableMass(takeoffTables), num('pa', 'Pressure altitude', 'ft', 0, 10000), num('oat', 'OAT', '°C', 0, 50),
+    choice('surface', 'Runway', [['paved', 'paved, dry'], ['grass', 'grass, dry, 5 cm long']]), num('slope', 'Uphill slope', '%', 0, 5),
+    ...WIND_FIELDS(30), num('tora', 'TORA', 'm', 1, 10000, { optional: true }), num('toda', 'TODA', 'm', 1, 10000, { optional: true }),
+  ],
+  draw: (r) => ({
+    mass: String(r.pick(takeoffTables).weight), pa: r.int(0, 8000, 500), oat: r.int(0, 40, 5),
+    surface: r.pick(['paved', 'paved', 'grass']), slope: r.pick([0, 0, 1, 2]), ...windOf(r.pick([0, 5, 10, 15, 20, -2, -4])),
+  }),
+  make: (p, r) => {
+      const t = takeoffTables.find((x) => String(x.weight) === p.mass)!;
+      const pa = N(p, 'pa'), oat = N(p, 'oat'), slope = N(p, 'slope'), hw = headOf(p);
+      const surface = p.surface as 'paved' | 'grass';
       const inputs: TakeoffInputs = {
         mass: t.weight, elevation: pa, qnh: 1013, oat,
         windDirection: hw >= 0 ? 360 : 180, windSpeed: Math.abs(hw), runwayHeading: 360,
@@ -497,13 +650,13 @@ const takeoffDrill: Drill = {
         tora: 0, toda: 0, asda: 0, lda: 0,
       };
       const res = calculateTakeoff(inputs);
-      if (res.warnings.length > 0) return null;
+      if (res.warnings.length > 0) return warn(r, res.warnings);
       const i = res.interpolation;
       const interp = distInterp(i, pa, oat, 'Distance over 50 ft');
-      if (!interp) return null;
+      if (!interp) return r ? AGAIN : NO_AFM_DATA;
       const own = carry(i.baseGr, i.baseD50, res.torr, res.todr);
-      const fit = takeoffFit(r, 'm', res.torr, res.todr, Math.max(10, 0.03 * res.torr), Math.max(10, 0.03 * res.todr), 2, 3, 4);
-      if (!fit) return null;
+      const fit = takeoffFit(r, p, 'm', res.torr, res.todr, Math.max(10, 0.03 * res.torr), Math.max(10, 0.03 * res.todr), 2, 3, 4);
+      if (typeof fit === 'string') return fit;
       return {
         title: `Take-off distance, ${t.weight} kg (AFM 5.3.7, flaps T/O)`,
         given: [
@@ -511,9 +664,9 @@ const takeoffDrill: Drill = {
           `Pressure altitude ${n0(pa)} ft, OAT ${oat} °C`,
           `Runway: ${surface === 'paved' ? 'paved, dry' : 'grass, dry, 5 cm long'}, ${slope ? `uphill slope ${slope} %` : 'level'}`,
           windGiven(hw),
-          fit.given,
+          ...(fit.given ? [fit.given] : []),
         ],
-        rules: [FIT_RULE],
+        rules: fitRules(fit),
         factors: TAKEOFF_FACTORS,
         tables: [distTableView(t, 'takeoff', pa, oat)],
         steps: [
@@ -530,21 +683,26 @@ const takeoffDrill: Drill = {
           ...fit.working,
         ],
       };
-    }),
-};
+  },
+});
 
-const landingDrill: Drill = {
+const landingDrill = makeDrill({
   id: 'landing',
   group: 'afm',
   name: 'Landing distance',
-  generate: (seed) =>
-    retry(seed, (r) => {
-      const t = r.pick(landingLdgTables);
-      const pa = r.int(0, 8000, 500);
-      const oat = r.int(0, 40, 5);
-      const surf = r.pick(['paved dry', 'paved dry', 'paved wet', 'grass dry'] as const);
-      const slope = r.pick([0, 0, -1, -2]);
-      const hw = r.pick([0, 10, 15, 20, -3, -6]);
+  fields: [
+    tableMass(landingLdgTables), num('pa', 'Pressure altitude', 'ft', 0, 10000), num('oat', 'OAT', '°C', 0, 50),
+    choice('surface', 'Runway', [['paved dry', 'paved, dry'], ['paved wet', 'paved, wet'], ['grass dry', 'grass, dry, 5 cm long']]), num('slope', 'Downhill slope', '%', 0, 5),
+    ...WIND_FIELDS(30), num('lda', 'LDA', 'm', 1, 10000, { optional: true }),
+  ],
+  draw: (r) => ({
+    mass: String(r.pick(landingLdgTables).weight), pa: r.int(0, 8000, 500), oat: r.int(0, 40, 5),
+    surface: r.pick(['paved dry', 'paved dry', 'paved wet', 'grass dry']), slope: r.pick([0, 0, 1, 2]), ...windOf(r.pick([0, 10, 15, 20, -3, -6])),
+  }),
+  make: (p, r) => {
+      const t = landingLdgTables.find((x) => String(x.weight) === p.mass)!;
+      const pa = N(p, 'pa'), oat = N(p, 'oat'), slope = -N(p, 'slope'), hw = headOf(p);
+      const surf = p.surface as 'paved dry' | 'paved wet' | 'grass dry';
       const inputs: LandingInputs = {
         mass: t.weight, elevation: pa, qnh: 1013, oat,
         windDirection: hw >= 0 ? 360 : 180, windSpeed: Math.abs(hw), runwayHeading: 360,
@@ -552,13 +710,13 @@ const landingDrill: Drill = {
         rwycc: surf === 'paved wet' ? 5 : 6, slope, wheelFairings: true, flap: 'LDG', lda: 0,
       };
       const res = calculateLanding(inputs);
-      if (res.warnings.length > 0) return null;
+      if (res.warnings.length > 0) return warn(r, res.warnings);
       const i = res.interpolation;
       const interp = distInterp(i, pa, oat, 'Landing distance from 50 ft');
-      if (!interp) return null;
+      if (!interp) return r ? AGAIN : NO_AFM_DATA;
       const own = carry(i.baseGr, i.baseD50, res.lgrr, res.ldr);
-      const fit = landingFit(r, 'm', res.ldr, Math.max(10, 0.03 * res.ldr), 3, 4);
-      if (!fit) return null;
+      const fit = landingFit(r, p, 'm', res.ldr, Math.max(10, 0.03 * res.ldr), 3, 4);
+      if (typeof fit === 'string') return fit;
       return {
         title: `Landing distance, ${t.weight} kg (AFM 5.3.12, flaps LDG)`,
         given: [
@@ -566,9 +724,9 @@ const landingDrill: Drill = {
           `Pressure altitude ${n0(pa)} ft, OAT ${oat} °C`,
           `Runway: ${surf === 'grass dry' ? 'grass, dry, 5 cm long' : surf === 'paved wet' ? 'paved, wet' : 'paved, dry'}, ${slope ? `downhill slope ${-slope} %` : 'level'}`,
           windGiven(hw),
-          fit.given,
+          ...(fit.given ? [fit.given] : []),
         ],
-        rules: [FIT_RULE],
+        rules: fitRules(fit),
         factors: LANDING_FACTORS,
         tables: [distTableView(t, 'landing', pa, oat)],
         steps: [
@@ -585,28 +743,32 @@ const landingDrill: Drill = {
           ...fit.working,
         ],
       };
-    }),
-};
+  },
+});
 
 // ── 5. Climb gradient ────────────────────────────────────────────
 
-const climbDrill: Drill = {
+const climbDrill = makeDrill({
   id: 'climb',
   group: 'afm',
   name: 'Climb rate and gradient',
-  generate: (seed) =>
-    retry(seed, (r) => {
-      const t = r.pick(cruiseClimbRocTables);
-      const pa = r.int(0, 12000, 1000);
-      const oat = r.int(-20, 40, 5);
-      if (Math.abs(oat - (15 - (2 * pa) / 1000)) > 30) return null;
+  fields: [
+    tableMass(cruiseClimbRocTables),
+    num('pa', 'Pressure altitude', 'ft', 0, Math.max(...cruiseClimbRocTables[0].pressureAltitudes)),
+    num('oat', 'OAT', '°C', Math.min(...cruiseClimbRocTables[0].oats), Math.max(...cruiseClimbRocTables[0].oats), { signed: true }),
+  ],
+  draw: (r) => ({ mass: String(r.pick(cruiseClimbRocTables).weight), pa: r.int(0, 12000, 1000), oat: r.int(-20, 40, 5) }),
+  make: (p, r) => {
+      const t = cruiseClimbRocTables.find((x) => String(x.weight) === p.mass)!;
+      const pa = N(p, 'pa'), oat = N(p, 'oat');
+      if (r && Math.abs(oat - (15 - (2 * pa) / 1000)) > 30) return AGAIN;
       const look = lookupRoc([t], t.weight, pa, oat, 40, true);
-      if (look.isNa || !look.detail) return null;
+      if (look.isNa || !look.detail) return r ? AGAIN : NO_AFM_DATA;
       const roc = look.roc;
       const d = look.detail;
       const cell = (p: number, o: number) => t.rows[t.pressureAltitudes.indexOf(p)][t.oats.indexOf(o)];
       const corners = [cell(d.lowerPa, d.lowerOat), cell(d.lowerPa, d.upperOat), cell(d.upperPa, d.lowerOat), cell(d.upperPa, d.upperOat)];
-      if (corners.some((c) => c === null)) return null;
+      if (corners.some((c) => c === null)) return r ? AGAIN : NO_AFM_DATA;
       const cas = 87;
       // TAS as the CR-3 gives it: CAS against the density (pressure altitude and OAT)
       const sigma = Math.pow(1 - 6.8756e-6 * pa, 5.2559) * (288.15 / (oat + 273.15));
@@ -642,8 +804,8 @@ const climbDrill: Drill = {
           `Gradient = ${n0(roc)} / ${n0(tas)} × 0.98 = ${n1(grad)} %`,
         ],
       };
-    }),
-};
+  },
+});
 
 // ── 7. CAP 698 graph: take-off distance (Figure 2.1) ─────────────
 
@@ -656,34 +818,72 @@ function carpetCheckpoints(v: Record<string, number>, wind: number, last: string
 
 const DRAW_RULE = 'Draw your reading on the graph, then compare it with the answer.';
 
+/** CAP 698, SEP1 2.1 c) and d) (p. 16). */
+const CAP_TAKEOFF_FACTORS = {
+  title: 'Take-off distance: correction factors (CAP 698, SEP1 2.1)',
+  rows: [
+    ['Grass (on firm soil) up to 20 cm long, dry', '× 1.2'],
+    ['Grass (on firm soil) up to 20 cm long, wet', '× 1.3'],
+    ['Paved, wet', '× 1.0'],
+    ['Upslope', 'Increase the take-off distance by 5 % for each 1 % upslope.'],
+    ['Downslope', 'No factorisation is permitted.'],
+  ] as [string, string][],
+  note: 'CAP 698 note: the same surface and slope correction factors should be used when calculating the take-off run (TOR) or ASD, so they apply to the ground roll too.',
+  method: 'Method used here: the factors multiply, surface then slope (1 + 0.05 × slope %), on both the distance over 50 ft and the ground roll. Part NCO: no regulatory factor on top.',
+};
+
+/** CAP 698, SEP1 5.1 b) to d) (p. 23). */
+const CAP_LANDING_FACTORS = {
+  title: 'Landing distance: correction factors (CAP 698, SEP1 5.1)',
+  rows: [
+    ['Grass up to 20 cm long on firm soil', '× 1.15'],
+    ['Runway may be wet at the estimated time of arrival (METAR or TAF)', '× 1.15'],
+    ['Downslope', 'Increase the landing distance by 5 % for each 1 % downslope.'],
+    ['Upslope', 'No allowance is permitted.'],
+  ] as [string, string][],
+  note: 'Apply the surface and slope factors to the graphical distance to obtain the landing distance.',
+  method: 'Method used here: the factors multiply (surface × wet × slope). Part NCO: no regulatory factor on top.',
+};
+const PA_FIELD = (max: number) => num('pa', 'Pressure altitude', 'ft', 0, max);
+const OAT_FIELD = (key = 'oat', label = 'OAT') => num(key, label, '°C', -50, 60, { signed: true });
+/** the graph's own limits, or for a random task "draw again" */
+const offGraph = (r: Rng | null, why: string[]) => (why.length ? (r ? AGAIN : why.join(' ')) : null);
+
 /** Take-off from the CAP 698 graphs: the flap setting decides the figure (2.1 flaps up, 2.2 flaps approach). */
-const capTakeoffDrill: Drill = {
+const capTakeoffDrill = makeDrill({
   id: 'cap-takeoff',
   name: 'Graph: take-off (CAP 698)',
   group: 'graph',
-  generate: (seed) =>
-    retry(seed, (r) => {
-      const flaps = r.pick(['up', 'approach'] as const);
+  fields: [
+    choice('flaps', 'Flaps', [['up', 'up'], ['approach', 'approach']]), PA_FIELD(10000), OAT_FIELD(), num('mass', 'Take-off mass', 'lb', 2800, 3650),
+    ...WIND_FIELDS(30), choice('surface', 'Runway', [['paved', 'paved, dry'], ['grass dry', 'grass, dry'], ['grass wet', 'grass, wet']]), num('slope', 'Uphill slope', '%', 0, 5),
+    num('tora', 'TORA', 'ft', 1, 30000, { optional: true }), num('toda', 'TODA', 'ft', 1, 30000, { optional: true }),
+  ],
+  draw: (r) => ({
+    flaps: r.pick(['up', 'approach']), pa: r.int(0, 8000, 500), oat: r.int(-10, 40, 5), mass: r.int(2800, 3650, 50),
+    ...windOf(r.pick([0, 5, 10, 15, 20, 25, -5, -10])), surface: r.pick(['paved', 'paved', 'grass dry', 'grass wet']), slope: r.pick([0, 0, 1, 1.5, 2]),
+  }),
+  make: (p, r) => {
+      const flaps = p.flaps as 'up' | 'approach';
       const figs = [cap698Fig21, cap698Fig22];
       const k = flaps === 'up' ? 0 : 1;
       const fig = figs[k];
-      const pa = r.int(0, 8000, 500);
-      const oat = r.int(-10, 40, 5);
-      const mass = r.int(2800, 3650, 50);
-      const wind = r.pick([0, 5, 10, 15, 20, 25, -5, -10]);
-      const surface = r.pick(['paved', 'paved', 'grass dry', 'grass wet'] as const);
-      const slope = r.pick([0, 0, 1, 1.5, 2]);
+      const pa = N(p, 'pa'), oat = N(p, 'oat'), mass = N(p, 'mass'), wind = headOf(p), slope = N(p, 'slope');
+      const surface = p.surface as 'paved' | 'grass dry' | 'grass wet';
       const isaX = 15 - (2 * pa) / 1000;
-      if (oat > isaX + 35 || oat < isaX - 30) return null;
+      if (r && (oat > isaX + 35 || oat < isaX - 30)) return AGAIN;
+      const off = offGraph(r, fig.limits({ oat, pa, mass, wind }));
+      if (off) return off;
       const res = fig.solve({ oat, pa, mass, wind });
       const { groundRoll, tod } = res.values;
-      if (!Number.isFinite(tod) || groundRoll < 700 || tod > 7600 || groundRoll >= tod) return null;
+      if (r && (!Number.isFinite(tod) || groundRoll < 700 || tod > 7600 || groundRoll >= tod)) return AGAIN;
+      if (!Number.isFinite(tod) || tod > fig.distanceMax || groundRoll <= 0 || groundRoll >= tod) return `The reading runs off the graph's distance scale (up to ${n0(fig.distanceMax)} ft). Choose a lower altitude, temperature or mass, or more headwind.`;
       const sf = surface === 'grass dry' ? 1.2 : surface === 'grass wet' ? 1.3 : 1.0;
       const slf = 1 + 0.05 * slope;
       const fact = tod * sf * slf;
       const grF = groundRoll * sf * slf;
-      const fit = takeoffFit(r, 'ft', grF, fact, Math.max(100, 0.05 * grF), Math.max(120, 0.05 * fact), 4, 3, 5);
-      if (!fit) return null;
+      const fit = takeoffFit(r, p, 'ft', grF, fact, Math.max(100, 0.05 * grF), Math.max(120, 0.05 * fact), 4, 3, 5);
+      if (typeof fit === 'string') return fit;
       const view = (j: number): ChartView => (j === k
         ? { image: fig.image, size: fig.size, credit: fig.credit, path: res.path, groundRoll: res.groundRoll }
         : { image: figs[j].image, size: figs[j].size, credit: figs[j].credit, path: [] });
@@ -695,15 +895,16 @@ const capTakeoffDrill: Drill = {
           `Take-off mass ${n0(mass)} lb`,
           wind === 0 ? 'Wind calm' : wind > 0 ? `Headwind component ${wind} kt` : `Tailwind component ${-wind} kt`,
           `Runway ${surface === 'paved' ? 'paved, dry' : `${GRASS}, ${surface === 'grass dry' ? 'dry' : 'wet'}`}, ${slope ? `uphill slope ${slope} %` : 'level'}`,
-          fit.given,
+          ...(fit.given ? [fit.given] : []),
         ],
         rules: [
           'First pick the graph: its Associated Conditions box must match the flap setting.',
           'Enter at the OAT, go up to the pressure altitude, then right. At each reference line, parallel the guide lines to the mass, then to the wind. At the last reference line read the ground roll; parallel the guide lines to read the distance over 50 ft.',
-          `CAP 698 factors: ${GRASS}, dry × 1.2, wet × 1.3; paved wet × 1.0; + 5 % for each 1 % uphill (none for downhill). CAP 698 (2.1, note): the same surface and slope factors are used for the take-off run, so apply them to the ground roll too.`,
-          FIT_RULE,
+          'Then apply the correction factors in the table under the graph.',
+          ...fitRules(fit),
           DRAW_RULE,
         ],
+        factors: CAP_TAKEOFF_FACTORS,
         tables: [],
         chartChoice: { step: 0, charts: [view(0), view(1)] },
         steps: [
@@ -725,33 +926,40 @@ const capTakeoffDrill: Drill = {
           ...fit.working,
         ],
       };
-    }),
-};
+  },
+});
 
-const capLandingDrill: Drill = {
+const capLandingDrill = makeDrill({
   id: 'cap-landing',
   name: 'Graph: landing (CAP 698)',
   group: 'graph',
-  generate: (seed) =>
-    retry(seed, (r) => {
-      const pa = r.int(0, 8000, 500);
-      const oat = r.int(-10, 40, 5);
-      const mass = r.int(2800, 3650, 50);
-      const wind = r.pick([0, 5, 10, 15, 20, 25, -5, -10]);           // the graph's tailwind guides stop at 10 kt
-      const surface = r.pick(['paved', 'paved', 'grass'] as const);
-      const wet = r.pick([false, false, true]);
-      const slope = r.pick([0, 0, 1, 2]);
+  fields: [
+    PA_FIELD(10000), OAT_FIELD(), num('mass', 'Landing mass', 'lb', 2800, 3650), ...WIND_FIELDS(30),
+    choice('surface', 'Runway', [['paved', 'paved'], ['grass', 'grass']]), choice('wet', 'May be wet at arrival', [['no', 'no'], ['yes', 'yes']]),
+    num('slope', 'Downhill slope', '%', 0, 5), num('lda', 'LDA', 'ft', 1, 30000, { optional: true }),
+  ],
+  draw: (r) => ({
+    pa: r.int(0, 8000, 500), oat: r.int(-10, 40, 5), mass: r.int(2800, 3650, 50),
+    ...windOf(r.pick([0, 5, 10, 15, 20, 25, -5, -10])),                // the graph's tailwind guides stop at 10 kt
+    surface: r.pick(['paved', 'paved', 'grass']), wet: r.pick(['no', 'no', 'yes']), slope: r.pick([0, 0, 1, 2]),
+  }),
+  make: (p, r) => {
+      const pa = N(p, 'pa'), oat = N(p, 'oat'), mass = N(p, 'mass'), wind = headOf(p), slope = N(p, 'slope');
+      const surface = p.surface as 'paved' | 'grass', wet = p.wet === 'yes';
       const isaX = 15 - (2 * pa) / 1000;
-      if (oat > isaX + 35 || oat < isaX - 30) return null;
+      if (r && (oat > isaX + 35 || oat < isaX - 30)) return AGAIN;
+      const off = offGraph(r, cap698Fig24.limits({ oat, pa, mass, wind }));
+      if (off) return off;
       const res = cap698Fig24.solve({ oat, pa, mass, wind });
       const { groundRoll, tod } = res.values;
-      if (!Number.isFinite(tod) || groundRoll < 450 || tod > 2900 || groundRoll >= tod) return null;
+      if (r && (!Number.isFinite(tod) || groundRoll < 450 || tod > 2900 || groundRoll >= tod)) return AGAIN;
+      if (!Number.isFinite(tod) || tod > cap698Fig24.distanceMax || groundRoll <= 0 || groundRoll >= tod) return `The reading runs off the graph's distance scale (up to ${n0(cap698Fig24.distanceMax)} ft). Choose a lower altitude, temperature or mass, or more headwind.`;
       const sf = surface === 'grass' ? 1.15 : 1;
       const wf = wet ? 1.15 : 1;
       const slf = 1 + 0.05 * slope;
       const ld = tod * sf * wf * slf;
-      const fit = landingFit(r, 'ft', ld, Math.max(70, 0.05 * ld), 2, 3);
-      if (!fit) return null;
+      const fit = landingFit(r, p, 'ft', ld, Math.max(70, 0.05 * ld), 2, 3);
+      if (typeof fit === 'string') return fit;
       return {
         title: 'Landing distance from the graph (CAP 698, SEP1, Figure 2.4)',
         given: [
@@ -759,14 +967,15 @@ const capLandingDrill: Drill = {
           `Landing mass ${n0(mass)} lb`,
           wind === 0 ? 'Wind calm' : wind > 0 ? `Headwind component ${wind} kt` : `Tailwind component ${-wind} kt`,
           `Runway ${surface === 'grass' ? GRASS : 'paved'}, ${wet ? 'may be wet at arrival' : 'dry'}, ${slope ? `downhill slope ${slope} %` : 'level'}`,
-          fit.given,
+          ...(fit.given ? [fit.given] : []),
         ],
         rules: [
           'Enter at the OAT, go up to the pressure altitude, then right. At each reference line, parallel the guide lines to the mass, then to the wind. At the last reference line read the ground roll; parallel the guide lines to read the graphical distance (from 50 ft).',
-          `CAP 698 factors (5.1), all multiplied: ${GRASS} × 1.15; runway may be wet × 1.15; + 5 % for each 1 % downhill (none for uphill). Part NCO: no regulatory factor on top.`,
-          FIT_RULE,
+          'Then apply the correction factors in the table under the graph.',
+          ...fitRules(fit),
           DRAW_RULE,
         ],
+        factors: CAP_LANDING_FACTORS,
         tables: [],
         chart: { image: cap698Fig24.image, size: cap698Fig24.size, credit: cap698Fig24.credit, path: res.path, groundRoll: res.groundRoll },
         steps: [
@@ -784,27 +993,29 @@ const capLandingDrill: Drill = {
           ...fit.working,
         ],
       };
-    }),
-};
+  },
+});
 
-const capClimbDrill: Drill = {
+const capClimbDrill = makeDrill({
   id: 'cap-climb',
   name: 'Graph: climb (CAP 698)',
   group: 'graph',
-  generate: (seed) =>
-    retry(seed, (r) => {
-      const pa = r.int(0, 14000, 500);
+  fields: [PA_FIELD(16000), OAT_FIELD(), num('mass', 'Mass', 'lb', 2600, 3650)],
+  draw: (r) => ({ pa: r.int(0, 14000, 500), oat: r.int(-30, 40, 5), mass: r.int(2800, 3650, 50) }),
+  make: (p, r) => {
+      const pa = N(p, 'pa'), oat = N(p, 'oat'), mass = N(p, 'mass');
       const isaX = 15 - (2 * pa) / 1000;
-      const oat = r.int(-30, 40, 5);
-      if (oat > isaX + 30 || oat < isaX - 25) return null;
-      const mass = r.int(2800, 3650, 50);
+      if (r && (oat > isaX + 30 || oat < isaX - 25)) return AGAIN;
       // the graph's climb speed is 100 kt IAS for all masses; TAS follows from pressure altitude and OAT (density)
       const sigma = Math.pow(1 - 6.8756e-6 * pa, 5.2559) * (288.15 / (oat + 273.15));
       const tasExact = 100 / Math.sqrt(sigma);
       const tas = Math.round(tasExact);
+      const off = offGraph(r, cap698Fig23.limits({ oat, pa, mass, tas }));
+      if (off) return off;
       const res = cap698Fig23.solve({ oat, pa, mass, tas });
       const { roc, gradient } = res.values;
-      if (!Number.isFinite(roc) || roc < 200 || roc > 1300 || gradient < 1.5 || gradient > 13.5) return null;
+      if (r && (!Number.isFinite(roc) || roc < 200 || roc > 1300 || gradient < 1.5 || gradient > 13.5)) return AGAIN;
+      if (!Number.isFinite(roc) || roc < 0 || roc > 1400 || gradient < 1 || gradient > 14) return 'The reading runs off the graph\'s rate-of-climb or gradient scale. Choose other values.';
       const exact = roc / (tas * 1.0127);
       return {
         title: 'Rate and gradient of climb from the graph (CAP 698, SEP1, Figure 2.3)',
@@ -835,28 +1046,38 @@ const capClimbDrill: Drill = {
           `Check with the formula: gradient = ROC / (TAS × 1.0127) = ${n0(roc)} / (${tas} × 1.0127) = ${n1(exact)} %. (1 kt = 101.27 ft/min.)`,
         ],
       };
-    }),
-};
+  },
+});
 
-const capClimbTfdDrill: Drill = {
+const isaAt = (pa: number) => 15 - (2 * pa) / 1000;
+
+const capClimbTfdDrill = makeDrill({
   id: 'cap697-climb',
   name: 'Graph: time, fuel, distance to climb (CAP 697)',
   group: 'graph',
-  generate: (seed) =>
-    retry(seed, (r) => {
-      const apPa = r.int(0, 5000, 500);
-      const crPa = r.int(apPa + 3000, 14000, 500);
-      const isa = (pa: number) => 15 - (2 * pa) / 1000;
-      const dev = r.int(-15, 20, 5);
-      const apOat = Math.round(isa(apPa) + dev);
-      const crOat = Math.round(isa(crPa) + dev + r.pick([-5, 0, 0, 5]));
-      const mass = r.int(2600, 3650, 50);
+  fields: [
+    num('apPa', 'Aerodrome pressure altitude', 'ft', 0, 16000), OAT_FIELD('apOat', 'OAT at take-off'),
+    num('crPa', 'Cruise pressure altitude', 'ft', 0, 16000), OAT_FIELD('crOat', 'OAT at cruise'), num('mass', 'Initial climb mass', 'lb', 2600, 3650),
+  ],
+  draw: (r) => {
+    const apPa = r.int(0, 5000, 500);
+    const crPa = r.int(apPa + 3000, 14000, 500);
+    const dev = r.int(-15, 20, 5);
+    return { apPa, apOat: Math.round(isaAt(apPa) + dev), crPa, crOat: Math.round(isaAt(crPa) + dev + r.pick([-5, 0, 0, 5])), mass: r.int(2600, 3650, 50) };
+  },
+  make: (p, r) => {
+      const apPa = N(p, 'apPa'), apOat = N(p, 'apOat'), crPa = N(p, 'crPa'), crOat = N(p, 'crOat'), mass = N(p, 'mass');
+      if (crPa <= apPa) return 'The cruise pressure altitude must be above the aerodrome pressure altitude.';
+      const off = offGraph(r, [...cap697Fig21.limits({ oat: crOat, pa: crPa, mass }), ...cap697Fig21.limits({ oat: apOat, pa: apPa, mass })]);
+      if (off) return off;
       const top = cap697Fig21.solve({ oat: crOat, pa: crPa, mass });
       const bot = cap697Fig21.solve({ oat: apOat, pa: apPa, mass });
       const [t2, t1] = [top.values, bot.values];
-      if (![t2.time, t2.fuel, t2.distance].every(Number.isFinite) || t2.time > 39 || t2.fuel > 10.8 || t2.distance > 78) return null;
+      if (r && (![t2.time, t2.fuel, t2.distance].every(Number.isFinite) || t2.time > 39 || t2.fuel > 10.8 || t2.distance > 78)) return AGAIN;
+      const sm = cap697Fig21.scaleMax;
+      if (![t2.time, t2.fuel, t2.distance].every(Number.isFinite) || t2.time > sm.time || t2.fuel > sm.fuel || t2.distance > sm.distance) return 'The cruise reading runs off the graph\'s time, fuel or distance scale. Choose a lower cruise level, a lower temperature or a lower mass.';
       const time = t2.time - t1.time, fuel = t2.fuel - t1.fuel, dist = t2.distance - t1.distance;
-      if (time < 3) return null;
+      if (r && time < 3) return AGAIN;
       return {
         title: 'Time, fuel and distance to climb (CAP 697, SEP1, Figure 2.1)',
         given: [
@@ -887,8 +1108,8 @@ const capClimbTfdDrill: Drill = {
           `Distance to climb = ${n1(t2.distance)} − ${n1(t1.distance)} = ${n1(dist)} NM (still air; a graph reading is good to about ± 3 %)`,
         ],
       };
-    }),
-};
+  },
+});
 
 /** Range (Fig 2.4) and endurance (Fig 2.5): pressure altitude across to the power line, down to the scale. */
 function capProfile(id: string, name: string, fig: typeof cap697Fig24, what: 'range' | 'endurance'): Drill {
@@ -898,13 +1119,24 @@ function capProfile(id: string, name: string, fig: typeof cap697Fig24, what: 'ra
     '2100': ['full throttle, 2,100 rpm', '25 in Hg, 2,100 rpm', 2100],
     '2100-21': ['', '21 in Hg, 2,100 rpm', 2100],
   };
-  return {
+  const LABEL: Record<ProfilePower, string> = {
+    '2500': '2,500 rpm (25 in Hg, full throttle above the knee)',
+    '2300': '2,300 rpm (23 in Hg, full throttle above the knee)',
+    '2100': '2,100 rpm (25 in Hg, full throttle above the knee)',
+    '2100-21': '2,100 rpm, 21 in Hg',
+  };
+  return makeDrill({
     id, name, group: 'graph',
-    generate: (seed) =>
-      retry(seed, (r) => {
-        const line = r.pick(fig.lines);
-        const pa = r.int(0, line.top - 500, 500);
-        if (line.knee !== null && Math.abs(pa - line.knee) < 400) return null;   // not on the knee
+    fields: [choice('power', 'Power', fig.lines.map((l) => [l.key, LABEL[l.key]])), PA_FIELD(Math.floor(Math.max(...fig.lines.map((l) => l.top)) / 100) * 100)],
+    draw: (r) => {
+      const line = r.pick(fig.lines);
+      return { power: line.key, pa: r.int(0, line.top - 500, 500) };
+    },
+    make: (p, r) => {
+        const line = fig.lines.find((l) => l.key === p.power)!;
+        const pa = N(p, 'pa');
+        if (pa > line.top) return `Pressure altitude ${n0(pa)} ft is above the top of the ${LABEL[line.key]} line (about ${n0(Math.floor(line.top / 100) * 100)} ft).`;
+        if (r && line.knee !== null && Math.abs(pa - line.knee) < 400) return AGAIN;   // not on the knee
         const above = line.knee !== null && pa > line.knee;
         const setting = above ? POWER[line.key][0] : POWER[line.key][1];
         const res = fig.solve({ pa, power: line.key });
@@ -935,29 +1167,37 @@ function capProfile(id: string, name: string, fig: typeof cap697Fig24, what: 'ra
               : `Endurance ≈ ${v.toFixed(2)} h = ${Math.floor(v)} h ${Math.round((v % 1) * 60)} min.`,
           ],
         };
-      }),
-  };
+    },
+  });
 }
 
-const capDescentDrill: Drill = {
+const capDescentDrill = makeDrill({
   id: 'cap697-descent',
   name: 'Graph: time, fuel, distance to descend (CAP 697, MEP1)',
   group: 'graph',
-  generate: (seed) =>
-    retry(seed, (r) => {
-      const crPa = r.int(6000, 20000, 500);
-      const dePa = r.int(0, 5000, 500);
-      const isa = (pa: number) => 15 - (2 * pa) / 1000;
-      const dev = r.int(-10, 20, 5);
-      const crOat = Math.round(isa(crPa) + dev + r.pick([-5, 0, 0, 5]));
-      const deOat = Math.round(isa(dePa) + dev);
-      if (crOat < -38 || deOat > 38) return null;
+  fields: [
+    num('crPa', 'Cruise pressure altitude', 'ft', 0, 22000), OAT_FIELD('crOat', 'OAT at cruise'),
+    num('dePa', 'Destination pressure altitude', 'ft', 0, 22000), OAT_FIELD('deOat', 'OAT at destination'),
+  ],
+  draw: (r) => {
+    const crPa = r.int(6000, 20000, 500);
+    const dePa = r.int(0, 5000, 500);
+    const dev = r.int(-10, 20, 5);
+    return { crPa, crOat: Math.round(isaAt(crPa) + dev + r.pick([-5, 0, 0, 5])), dePa, deOat: Math.round(isaAt(dePa) + dev) };
+  },
+  make: (p, r) => {
+      const crPa = N(p, 'crPa'), crOat = N(p, 'crOat'), dePa = N(p, 'dePa'), deOat = N(p, 'deOat');
+      if (crPa <= dePa) return 'The cruise pressure altitude must be above the destination pressure altitude.';
+      if (r && (crOat < -38 || deOat > 38)) return AGAIN;
+      const off = offGraph(r, [...cap697Fig36.limits({ oat: crOat, pa: crPa }), ...cap697Fig36.limits({ oat: deOat, pa: dePa })]);
+      if (off) return off;
       const top = cap697Fig36.solve({ oat: crOat, pa: crPa });
       const bot = cap697Fig36.solve({ oat: deOat, pa: dePa });
       const [a, b] = [top.values, bot.values];
-      if (![a.fuel, a.time, a.distance].every(Number.isFinite) || a.distance > 79) return null;
+      if (r && (![a.fuel, a.time, a.distance].every(Number.isFinite) || a.distance > 79)) return AGAIN;
+      if (![a.fuel, a.time, a.distance].every(Number.isFinite) || a.distance > cap697Fig36.scaleMax) return 'The cruise reading runs off the graph\'s scale. Choose a lower cruise level.';
       const time = a.time - b.time, fuel = a.fuel - b.fuel, dist = a.distance - b.distance;
-      if (time < 4) return null;
+      if (r && time < 4) return AGAIN;
       return {
         title: 'Time, fuel and distance to descend (CAP 697, MEP1, Figure 3.6)',
         given: [
@@ -989,8 +1229,8 @@ const capDescentDrill: Drill = {
           `Distance to descend = ${n1(a.distance)} − ${n1(b.distance)} = ${n1(dist)} NM (still air; a graph reading is good to about ± 3 %)`,
         ],
       };
-    }),
-};
+  },
+});
 
 const capRangeDrill = capProfile('cap697-range', 'Graph: range (CAP 697)', cap697Fig24, 'range');
 const capEnduranceDrill = capProfile('cap697-endurance', 'Graph: endurance (CAP 697)', cap697Fig25, 'endurance');
@@ -1020,36 +1260,50 @@ function cruiseTableView(power: CruisePower, pa: number, dev: number): TableView
 
 const RESERVE_MIN = 30;
 
-const cruiseDrill: Drill = {
+const CRUISE_PAS = cruisePerformanceTable.rows.map((x) => x.pressureAltitude);
+
+const cruiseDrill = makeDrill({
   id: 'cruise',
   name: 'Cruise, range and endurance',
   group: 'afm',
-  generate: (seed) =>
-    retry(seed, (r) => {
+  fields: [
+    num('pa', 'Pressure altitude', 'ft', CRUISE_PAS[0], CRUISE_PAS[CRUISE_PAS.length - 1]), OAT_FIELD(),
+    choice('power', 'Power', [['92', '92 %'], ['75', '75 %'], ['60', '60 %'], ['45', '45 %']]), num('fuel', 'Usable fuel', 'US gal', 1, 50),
+    ...WIND_FIELDS(60),
+  ],
+  draw: (r) => {
+    const pa = r.int(CRUISE_PAS[0], CRUISE_PAS[CRUISE_PAS.length - 2], 1000);   // on a table line or halfway between two
+    const dev = r.int(-10, 25, 5);                                               // on a column or between two
+    const power = String(r.pick([75, 60, 45]));
+    const fuel = r.int(20, 39);
+    const tail = r.pick([-20, -15, -10, 10, 15, 20]);                           // + = tailwind
+    return { pa, oat: isaAt(pa) + dev, power, fuel, ...windOf(-tail) };
+  },
+  make: (p, r) => {
       const rows = cruisePerformanceTable.rows;
-      const pas = rows.map((x) => x.pressureAltitude);
-      const pa = r.int(pas[0], pas[pas.length - 2], 1000);        // on a table line or halfway between two
-      const dev = r.int(-10, 25, 5);                               // on a column or between two
-      const power = r.pick([75, 60, 45] as const);
+      const pas = CRUISE_PAS;
+      const pa = N(p, 'pa'), oat = N(p, 'oat'), fuel = N(p, 'fuel');
+      const power = Number(p.power) as CruisePower;
+      const dev = Math.round((oat - isaAt(pa)) * 1e6) / 1e6;
+      if (dev < ISA_COLS[0] || dev > ISA_COLS[ISA_COLS.length - 1]) return `OAT ${n0(oat)} °C is ISA ${signed(Math.round(dev))} at ${n0(pa)} ft; the AFM table covers ISA −10 to ISA +30.`;
       // every cell used must be at this power (high and hot, the AFM shows less)
-      for (const pi of around(pas, pa)) for (const di of around(ISA_COLS, dev)) if (rows[pi].data[ISA_COLS[di]][power].pwr !== power) return null;
-      const oat = 15 - (2 * pa) / 1000 + dev;
-      const fuel = r.int(20, 39);
-      const hw = r.pick([-20, -15, -10, 10, 15, 20]);
+      for (const pi of around(pas, pa)) for (const di of around(ISA_COLS, dev)) if (rows[pi].data[ISA_COLS[di]][power].pwr !== power) return r ? AGAIN : `At this altitude and temperature the AFM table does not reach ${power} % power (it shows less). Choose a lower power or a lower altitude.`;
+      const hw = -headOf(p);                                       // + = tailwind
       const res = calculateCruise({
         cruiseAltitude: pa, qnh: 1013, oat, power, wheelFairings: true,
         usableFuelUsg: fuel, reserveMinutes: RESERVE_MIN, alternateDistance: 0, alternateAltitude: pa, includeClimb: false,
       });
-      if (res.warnings.length > 0) return null;
+      if (res.warnings.length > 0) return warn(r, res.warnings);
       const ff = res.fuelFlow;
       const usable = (fuel / ff) * 60 - RESERVE_MIN;              // minutes, keeping the final reserve
-      if (usable < 60) return null;
+      if (usable <= 0) return `${fuel} US gal is not enough for the ${RESERVE_MIN} min reserve at ${ff.toFixed(1)} US gal/h.`;
+      if (r && usable < 60) return AGAIN;
       const sar = res.tas / ff;
       const gs = res.tas + hw;
       const sgr = gs / ff;
       const range = (gs * usable) / 60;
       const i = res.interpolation;
-      if (!i) return null;
+      if (!i) return r ? AGAIN : 'The AFM table has no data for these values.';
       const isaLabel = (d: number) => (d === 0 ? 'ISA' : `ISA ${signed(d)}`);
       const rowsI: [number, number, number, string] = [i.lowerPa, i.upperPa, i.paFraction, paLabel(pa)];
       const colsI: [string, string, number, string] = [isaLabel(i.lowerIsaDev), isaLabel(i.upperIsaDev), i.isaDevFraction, isaLabel(dev)];
@@ -1060,7 +1314,7 @@ const cruiseDrill: Drill = {
           `Pressure altitude ${n0(pa)} ft, OAT ${n0(oat)} °C`,
           `${power} % power, wheel fairings fitted`,
           `Usable fuel ${fuel} US gal; keep a final reserve of ${RESERVE_MIN} min at this fuel flow`,
-          hw > 0 ? `Tailwind ${hw} kt` : `Headwind ${-hw} kt`,
+          hw > 0 ? `Tailwind ${hw} kt` : hw < 0 ? `Headwind ${-hw} kt` : 'Wind calm',
         ],
         tables: [cruiseTableView(power, pa, dev)],
         steps: [
@@ -1079,12 +1333,12 @@ const cruiseDrill: Drill = {
           ...interpLines('Fuel flow', 'US gal/h', 1, rowsI, colsI, i.corners.map((c) => c.ff)),
           `Reserve fuel = ${RESERVE_MIN} / 60 × ${ff.toFixed(1)} = ${reserveFuel.toFixed(1)} US gal. Endurance = (${fuel} − ${reserveFuel.toFixed(1)}) / ${ff.toFixed(1)} h = ${n0(usable)} min (${Math.floor(usable / 60)} h ${Math.round(usable % 60)} min).`,
           `SAR = TAS / fuel flow = ${n0(res.tas)} / ${ff.toFixed(1)} = ${n1(sar)} NM per US gal`,
-          `GS = TAS ${hw > 0 ? '+' : '−'} wind = ${n0(res.tas)} ${hw > 0 ? '+' : '−'} ${Math.abs(hw)} = ${n0(gs)} kt`,
+          `GS = TAS ${hw >= 0 ? '+' : '−'} wind = ${n0(res.tas)} ${hw >= 0 ? '+' : '−'} ${Math.abs(hw)} = ${n0(gs)} kt`,
           `SGR = GS / fuel flow = ${n0(gs)} / ${ff.toFixed(1)} = ${n1(sgr)} NM per US gal`,
           `Range = GS × endurance = ${n0(gs)} × ${n0(usable)} / 60 = ${n0(range)} NM`,
         ],
       };
-    }),
-};
+  },
+});
 
 export const drills: Drill[] = [altitudeDrill, windDrill, wcaDrill, takeoffDrill, landingDrill, climbDrill, cruiseDrill, capTakeoffDrill, capClimbDrill, capLandingDrill, capClimbTfdDrill, capRangeDrill, capEnduranceDrill, capDescentDrill];

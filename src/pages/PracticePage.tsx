@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Home, RefreshCw, CheckCircle2, XCircle, ChevronDown, ChevronUp, Eye, EyeOff, CircleHelp, Calculator as CalcIcon } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Home, RefreshCw, CheckCircle2, XCircle, ChevronDown, ChevronUp, Eye, EyeOff, CircleHelp, Calculator as CalcIcon, PencilLine, Link2 } from 'lucide-react';
 import { Calculator } from '@/components/practice/Calculator';
 import { parseNumber } from '@/lib/calc';
 import { TourButton, TourHost } from '@/components/practice/PracticeTour';
@@ -10,7 +10,9 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Cr3Figure } from '@/components/practice/Cr3Figure';
 import { ChartPad } from '@/components/practice/ChartPad';
-import { drills, type Drill, type Exercise, type Step, type TableView } from '@/lib/practice';
+import { drills, type Drill, type Exercise, type Params, type Step, type TableView } from '@/lib/practice';
+import { OwnTaskForm } from '@/components/practice/OwnTaskForm';
+import { readLink, taskLink } from '@/lib/practiceLink';
 
 function fmt(v: number, dp: number): string {
   return v.toLocaleString('en-GB', { minimumFractionDigits: dp, maximumFractionDigits: dp }).replace(/^-/, '−');
@@ -173,10 +175,23 @@ function Choice({ s, i, value, onPick }: { s: Step; i: number; value: string; on
   );
 }
 
-function ExerciseCard({ ex, onNew, onCr3, cr3Open, taskMin, setTaskMin, ansHidden, setAnsHidden, calcOpen, onCalc, twoCol }: {
-  ex: Exercise; onNew: () => void; onCr3: () => void; cr3Open: boolean; taskMin: boolean; setTaskMin: (v: boolean) => void;
+const asText = (p: Params) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, String(v)]));
+
+function ExerciseCard({ ex, drill, own, linkOpen, onOwn, onNew, onCr3, cr3Open, taskMin, setTaskMin, ansHidden, setAnsHidden, calcOpen, onCalc, twoCol }: {
+  ex: Exercise; drill: Drill; own: boolean; linkOpen?: { raw: Record<string, string>; error: string }; onOwn: (p: Params) => void;
+  onNew: () => void; onCr3: () => void; cr3Open: boolean; taskMin: boolean; setTaskMin: (v: boolean) => void;
   ansHidden: boolean; setAnsHidden: (v: boolean) => void; calcOpen: boolean; onCalc: () => void; twoCol: boolean;
 }) {
+  const [editing, setEditing] = useState(!!linkOpen);
+  const [linkShown, setLinkShown] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const link = taskLink(drill, ex.params);
+  const copy = async () => {
+    // the link is always shown to copy by hand: the clipboard can be refused, or never answer
+    setLinkShown(true);
+    try { await navigator.clipboard.writeText(link); setCopied(true); window.setTimeout(() => setCopied(false), 2000); }
+    catch { /* the link box is there */ }
+  };
   const [vals, setVals] = useState<string[]>(() => ex.steps.map(() => ''));
   const [marked, setMarked] = useState<boolean[]>(() => ex.steps.map(() => false));
   const [reveal, setReveal] = useState(false);
@@ -246,15 +261,40 @@ function ExerciseCard({ ex, onNew, onCr3, cr3Open, taskMin, setTaskMin, ansHidde
 
   const given = (
     <ul className="list-disc space-y-0.5 pl-5 text-sm">
-      {ex.given.map((g) => <li key={g}>{g}</li>)}
+      {ex.given.map((g, k) => <li key={k}>{g}</li>)}
     </ul>
   );
   const nAns = ex.steps.length - (cc ? 1 : 0);
   const task = (at: string) => {
     // tour anchors only on the copy in the page, not on the one floating over the full-screen graph
     const tg = (n: string) => (at === 'page' ? n : undefined);
+    if (at === 'page' && editing) {
+      return (
+        <OwnTaskForm
+          drill={drill}
+          start={linkOpen?.raw ?? asText(ex.params)}
+          error0={linkOpen?.error}
+          onUse={onOwn}
+          onCancel={() => setEditing(false)}
+        />
+      );
+    }
     return (
     <div className="space-y-3">
+      {at === 'page' && (
+        <div className="flex flex-wrap items-center gap-1" data-tour="pr-own">
+          {own && <span className="mr-1 rounded bg-sky-100 px-1.5 py-0.5 text-xs font-medium text-sky-900 dark:bg-sky-900 dark:text-sky-50">Your own task</span>}
+          <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setEditing(true)}>
+            <PencilLine className="mr-1 h-4 w-4" />Enter your own task
+          </Button>
+          <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={copy}>
+            <Link2 className="mr-1 h-4 w-4" />{copied ? 'Link copied' : 'Copy link'}
+          </Button>
+          {linkShown && (
+            <Input readOnly value={link} aria-label="Link to this task" className="h-7 w-full text-xs" onFocus={(e) => e.target.select()} autoFocus />
+          )}
+        </div>
+      )}
       <div data-tour={tg('pr-given')}>{given}</div>
       {!ansHidden && (
         <div className="space-y-2" data-tour={tg('pr-answers')}>
@@ -292,7 +332,7 @@ function ExerciseCard({ ex, onNew, onCr3, cr3Open, taskMin, setTaskMin, ansHidde
       {!taskMin && <div className="max-h-[45vh] overflow-y-auto pb-1 pt-1">{task('page')}</div>}
     </div>
   );
-  const rulesEl = ex.rules && (
+  const rulesEl = !!ex.rules?.length && (
     <div className="rounded-lg border bg-muted/40 p-3">
       <ul className="list-disc space-y-1 pl-5 text-sm">
         {ex.rules.map((r) => <li key={r}>{r}</li>)}
@@ -413,7 +453,7 @@ const TABS: { id: string; name: string; of: (d: Drill) => boolean }[] = [
   { id: 'cap697', name: 'CAP 697 graphs', of: (d) => d.id.startsWith('cap697') },
 ];
 const SHORT: Record<string, string> = {
-  altitude: 'Pressure and density altitude', wind: 'Wind components', wca: 'Wind correction angle',
+  altitude: 'Pressure, density, true altitude', wind: 'Wind components', wca: 'Wind correction angle',
   takeoff: 'Take-off', landing: 'Landing', climb: 'Climb', cruise: 'Cruise, range, endurance',
   'cap-takeoff': 'Take-off', 'cap-climb': 'Climb', 'cap-landing': 'Landing',
   'cap697-climb': 'Time, fuel, distance to climb', 'cap697-range': 'Range', 'cap697-endurance': 'Endurance',
@@ -436,11 +476,40 @@ function useWide() {
 
 const randomSeed = () => 1 + Math.floor(Math.random() * 100000);
 
+/** a shared link (#/practice?ex=…&pa=…): the task, or the form open with what was in the link and why it cannot be worked */
+function fromLink(sp: URLSearchParams) {
+  const d = drills.find((x) => x.id === sp.get('ex'));
+  if (!d) return null;
+  return { drillId: d.id, ...readLink(d, (k) => sp.get(k)) };
+}
+
 export function PracticePage() {
-  const [drillId, setDrillId] = useState(drills[0].id);
+  const [sp, setSp] = useSearchParams();
+  const [linked] = useState(() => fromLink(sp));
+  const [drillId, setDrillId] = useState(linked?.drillId ?? drills[0].id);
   const [seed, setSeed] = useState(randomSeed);
+  // an own task (typed or from a link) replaces the random numbers until "New exercise" or another exercise is picked
+  const [ownTask, setOwnTask] = useState<{ p: Params; n: number } | null>(linked && 'params' in linked ? { p: linked.params, n: 0 } : null);
+  const [linkOpen, setLinkOpen] = useState(linked && 'error' in linked ? { raw: linked.raw, error: linked.error } : undefined);
+  // a link opened while the page is already open: apply it. Then take it out of the address so a reload or Back does not bring it back.
+  const [seenLink, setSeenLink] = useState(() => sp.toString());
+  if (sp.has('ex') && sp.toString() !== seenLink) {
+    setSeenLink(sp.toString());
+    const l = fromLink(sp);
+    if (l) {
+      setDrillId(l.drillId);
+      setSeed(randomSeed());
+      if ('params' in l) { setOwnTask((o) => ({ p: l.params, n: (o?.n ?? 0) + 1 })); setLinkOpen(undefined); }
+      else { setOwnTask(null); setLinkOpen({ raw: l.raw, error: l.error }); }
+    }
+  }
+  if (!sp.has('ex') && seenLink) setSeenLink('');   // the same link may be opened again later
+  useEffect(() => { if (sp.has('ex')) setSp({}, { replace: true }); }, [sp, setSp]);
   const drill = drills.find((d) => d.id === drillId)!;
-  const ex = useMemo(() => drill.generate(seed), [drill, seed]);
+  const ex = useMemo(() => {
+    if (ownTask) { const e = drill.build(ownTask.p); if (typeof e !== 'string') return e; }
+    return drill.generate(seed);
+  }, [drill, seed, ownTask]);
   const tab = TABS.find((g) => g.of(drill))!;
   const [cr3Open, setCr3Open] = useState(false);
   const [taskMin, setTaskMin] = useState(false);
@@ -450,7 +519,9 @@ export function PracticePage() {
   const split = cr3Open && !!ex.links;
   const wide = useWide();
   const twoCol = wide && !split && (!!ex.chart || !!ex.chartChoice || ex.tables.length > 0);
-  const pick = (id: string) => { setDrillId(id); setSeed(randomSeed()); };
+  const pick = (id: string) => { setDrillId(id); setSeed(randomSeed()); setOwnTask(null); setLinkOpen(undefined); };
+  const newRandom = () => { setSeed(randomSeed()); setOwnTask(null); setLinkOpen(undefined); };
+  const useOwn = (p: Params) => { setOwnTask((o) => ({ p, n: (o?.n ?? 0) + 1 })); setLinkOpen(undefined); };
   // the page tour needs the task open and the answer fields shown
   const pageTour = () => {
     setTaskMin(false);
@@ -463,13 +534,13 @@ export function PracticePage() {
     const id = window.setTimeout(() => {
       const a = document.activeElement;
       const typing = !!a && ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName);
-      if (tourActive() || split || typing || document.querySelector('[data-fullscreen], [data-calc]')) return;
+      if (tourActive() || split || typing || linkOpen || document.querySelector('[data-fullscreen], [data-calc]')) return;
       setTaskMin(false);
       setAnsHidden(false);
       window.setTimeout(() => startTour('page', PAGE_TOUR), 80);
     }, 900);
     return () => window.clearTimeout(id);
-  }, [drillId, seed, split]);
+  }, [drillId, seed, split, linkOpen]);
 
   const page = (
     <div className={split ? 'bg-background' : 'min-h-screen bg-background'}>
@@ -539,7 +610,7 @@ export function PracticePage() {
             ))}
           </div>
         </div>
-        <ExerciseCard key={`${drillId}-${seed}`} ex={ex} onNew={() => setSeed(randomSeed())} onCr3={() => setCr3Open((o) => !o)} cr3Open={split} taskMin={taskMin} setTaskMin={setTaskMin} ansHidden={ansHidden} setAnsHidden={setAnsHidden} calcOpen={calcOpen} onCalc={() => setCalcOpen((o) => !o)} twoCol={twoCol} />
+        <ExerciseCard key={ownTask ? `${drillId}-own-${ownTask.n}` : `${drillId}-${seed}`} ex={ex} drill={drill} own={!!ownTask} linkOpen={linkOpen} onOwn={useOwn} onNew={newRandom} onCr3={() => setCr3Open((o) => !o)} cr3Open={split} taskMin={taskMin} setTaskMin={setTaskMin} ansHidden={ansHidden} setAnsHidden={setAnsHidden} calcOpen={calcOpen} onCalc={() => setCalcOpen((o) => !o)} twoCol={twoCol} />
         <p className="text-xs text-muted-foreground">
           For training only. Always use the approved flight manual of your aeroplane.
         </p>
