@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { evaluate, show } from './calc';
+
+describe('practice calculator', () => {
+  it('order of operations, brackets, signs', () => {
+    expect(evaluate('625 × 1.1 × 1.15')).toBeCloseTo(790.625, 9);
+    expect(evaluate('2+3*4')).toBe(14);
+    expect(evaluate('(2+3)*4')).toBe(20);
+    expect(evaluate('10 − 4 − 3')).toBe(3);
+    expect(evaluate('100 ÷ 4 ÷ 5')).toBe(5);
+    expect(evaluate('-3^2')).toBe(-9);
+    expect(evaluate('2^-1')).toBe(0.5);
+    expect(evaluate('−5 + 2')).toBe(-3);
+    expect(evaluate('3 x 4')).toBe(12);
+  });
+  it('square root and decimal comma', () => {
+    expect(evaluate('√16')).toBe(4);
+    expect(evaluate('87 ÷ √0.8')).toBeCloseTo(97.27, 2);
+    expect(evaluate('sqrt(9)+1')).toBe(4);
+    expect(evaluate('1,5 × 2')).toBe(3);
+  });
+  it('incomplete or invalid input gives no result', () => {
+    for (const bad of ['', '2+', '(2', '2)', '√-4', '1/0', '2**3', 'alert(1)', '1..2']) expect(evaluate(bad)).toBeNull();
+  });
+  it('display', () => {
+    expect(show(790.625)).toBe('790.625');
+    expect(show(-74)).toBe('−74');
+    expect(show(1 / 3)).toBe('0.333333');
+  });
+});
