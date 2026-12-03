@@ -39,8 +39,11 @@ export function makeCtx(from: ChartPoint, to: ChartPoint, protractor: Placed | n
 
 export interface Result { ok: boolean; hint?: string }
 export type Highlight = 'leg' | 'mid' | 'meridian' | 'ends' | 'isogonals' | 'extend' | 'printed' | null;
+/** The part of a tool the student must take hold of: it pulses until the step is right. */
+export type Grab = 'protractor-band' | 'protractor-n' | 'dividers-tips' | 'dividers-carry';
 export interface Step {
   id: string;
+  grab?: Grab;
   title: string;
   text: (c: Ctx) => string;
   highlight: Highlight;
@@ -98,8 +101,8 @@ export const STEPS: Step[] = [
     text: () => 'On this chart the meridians are not parallel: they come closer together towards the north. So a straight line crosses each meridian at a slightly different angle. We measure the course at the middle of the leg, where it is the average. The red dashed mark shows the mid-point.',
   },
   {
-    id: 'protractor-centre', title: 'Protractor on the mid-point', highlight: 'mid', tool: 'protractor',
-    text: () => 'Move the protractor (hold it by its edge) until the small hole in its centre lies on the mid-point of the leg.',
+    id: 'protractor-centre', title: 'Protractor on the mid-point', highlight: 'mid', tool: 'protractor', grab: 'protractor-band',
+    text: () => 'Hold the protractor by its frosted edge (it is flashing) and move it until the small hole in its centre lies on the mid-point of the leg.',
     check: (c) => {
       if (!c.protractor) return { ok: false, hint: 'Turn on the protractor.' };
       const d = mm(dist(c.protractor, c.M));
@@ -108,8 +111,8 @@ export const STEPS: Step[] = [
     show: (c) => ({ protractor: { x: c.M.x, y: c.M.y, rot: c.protractor?.rot ?? 25 } }), // moved only: turning it is the next step
   },
   {
-    id: 'protractor-align', title: 'Line it up with the meridian', highlight: 'meridian', tool: 'protractor',
-    text: (c) => `Turn the protractor with the red N handle until its N–S line lies along the meridian (the blue line through the mid-point), with N to the north. Keep the centre on the mid-point. Use the meridian, not the edge of the sheet: on this chart the meridians lean away from the edge, more the further you are from 15° E. Here the lean is ${Math.abs(convergence(c.l.mid)).toFixed(1)}°.`,
+    id: 'protractor-align', title: 'Line it up with the meridian', highlight: 'meridian', tool: 'protractor', grab: 'protractor-n',
+    text: (c) => `Turn the protractor with the red N handle (it is flashing) until its N–S line lies along the meridian (the blue line through the mid-point), with N to the north. Keep the centre on the mid-point. Use the meridian, not the edge of the sheet: on this chart the meridians lean away from the edge, more the further you are from 15° E. Here the lean is ${Math.abs(convergence(c.l.mid)).toFixed(1)}°.`,
     check: (c) => {
       const p = c.protractor;
       if (!p) return { ok: false, hint: 'Turn on the protractor.' };
@@ -136,8 +139,8 @@ export const STEPS: Step[] = [
     show: (c) => ({ protractor: { x: c.M.x, y: c.M.y, rot: convergence(c.l.mid) } }),
   },
   {
-    id: 'dividers-ends', title: 'Dividers on the leg', highlight: 'ends', tool: 'dividers',
-    text: () => 'Now the distance. Put one point of the dividers on the centre of each circle (drag each point).',
+    id: 'dividers-ends', title: 'Dividers on the leg', highlight: 'ends', tool: 'dividers', grab: 'dividers-tips',
+    text: () => 'Now the distance. Put one point of the dividers on the centre of each circle (drag each flashing point).',
     check: (c) => {
       const d = c.dividers;
       if (!d) return { ok: false, hint: 'Turn on the dividers.' };
@@ -148,8 +151,8 @@ export const STEPS: Step[] = [
     show: (c) => ({ dividers: { a: c.A, b: c.B } }),
   },
   {
-    id: 'dividers-meridian', title: 'Carry them onto a meridian', highlight: 'printed', tool: 'dividers',
-    text: () => 'Keep them open. Carry the dividers by the hinge onto a meridian (a printed north–south line) and turn them with the red knob until both points lie on it.',
+    id: 'dividers-meridian', title: 'Carry them onto a meridian', highlight: 'printed', tool: 'dividers', grab: 'dividers-carry',
+    text: () => 'Keep them open. Carry the dividers by the hinge onto a meridian (the printed north–south line, highlighted) and turn them with the red knob until both points lie on it. The hinge and the knob are flashing.',
     check: (c) => {
       const d = c.dividers;
       if (!d) return { ok: false, hint: 'Turn on the dividers.' };

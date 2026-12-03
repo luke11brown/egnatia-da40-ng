@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, Eye, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { STEPS, makeCtx, fitFor, PX_PER_MM, type Dividers, type Highlight, type Placed } from '@/lib/vfr/teach';
+import { STEPS, makeCtx, fitFor, PX_PER_MM, type Dividers, type Grab, type Highlight, type Placed } from '@/lib/vfr/teach';
 import { fmtCourse, fmtVar, wrap360 } from '@/lib/vfr/nav';
 import type { ChartPoint } from '@/lib/vfr/legExercise';
 
@@ -11,11 +11,15 @@ const lerpAngle = (a: number, b: number, t: number) => a + ((((b - a) % 360) + 5
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 /** "Teach me": deck 3's method for one leg, a step at a time, each step checked from what the student did. */
-export function TeachPanel({ from, to, protractor, dividers, setProtractor, setDividers, onHighlight, onFit, onExit, onOwn }: {
+export function TeachPanel({ from, to, protractor, dividers, setProtractor, setDividers, onHighlight, onFit, onGrab, onSuccess, onExit, onOwn }: {
   from: ChartPoint; to: ChartPoint;
   protractor: Placed | null; dividers: Dividers | null;
   setProtractor: (p: Placed | null) => void; setDividers: (d: Dividers | null) => void;
   onHighlight: (h: Highlight) => void; onExit: () => void; onOwn: () => void;
+  /** The tool part to take hold of, while the step is not yet right. */
+  onGrab: (g: Grab | null) => void;
+  /** A step has just become right. */
+  onSuccess: () => void;
   /** Bring a box (chart px) into view. */
   onFit: (a: { x: number; y: number }, b: { x: number; y: number }) => void;
 }) {
@@ -49,6 +53,16 @@ export function TeachPanel({ from, to, protractor, dividers, setProtractor, setD
   const typed = step.input ? { ...answers, [step.input.key]: draft } : answers;
   const result = step.check?.(step.input ? { ...ctx, answers: typed } : ctx);
   const ok = !step.check || (step.input ? tried && !!result?.ok : !!result?.ok);
+
+  // the part to grab flashes until the step is right; the moment it is right, say so
+  const shown = useRef(false);
+  useEffect(() => { onGrab(!done && !ok ? step.grab ?? null : null); }, [done, ok, step, onGrab]);
+  useEffect(() => { shown.current = false; }, [i]);
+  useEffect(() => {
+    if (!done && step.check && ok && !shown.current) { shown.current = true; onSuccess(); }
+    if (!ok) shown.current = false;
+  }, [ok, done, step, onSuccess]);
+  useEffect(() => () => onGrab(null), [onGrab]);
 
   const showMe = () => {
     const target = step.show?.(ctx);

@@ -1,6 +1,6 @@
-import { useMemo, useEffect, useRef, useState } from 'react';
+import { useCallback, useMemo, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Compass, Home, Layers, Route, Spline } from 'lucide-react';
+import { Compass, Home, Layers, Route, Spline, Check } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,7 @@ import { findPoint, randomLeg } from '@/lib/vfr/legExercise';
 import { ChartTools, NM_PX, PX_PER_MM, type Dividers, type Placed } from '@/components/vfr/ChartTools';
 import { LegPanel } from '@/components/vfr/LegPanel';
 import { TeachPanel } from '@/components/vfr/TeachPanel';
-import type { Highlight } from '@/lib/vfr/teach';
+import type { Grab, Highlight } from '@/lib/vfr/teach';
 import iso from '@/data/vfr/si-2026-isogonals.json';
 
 const ROOT = `${import.meta.env.BASE_URL}vfr/si-2026`;
@@ -65,6 +65,14 @@ export function VfrChartPage() {
   const [checked, setChecked] = useState(false);
   const [teach, setTeach] = useState(false);
   const [highlight, setHighlight] = useState<Highlight>(null);
+  const [grab, setGrab] = useState<Grab | null>(null);
+  const [flash, setFlash] = useState(0); // Teach me: a step just went right (the key restarts the animation)
+  const flashTimer = useRef(0);
+  const onSuccess = useCallback(() => {
+    setFlash((n) => n + 1);
+    window.clearTimeout(flashTimer.current);
+    flashTimer.current = window.setTimeout(() => setFlash(0), 1500);
+  }, []);
   const hlLayer = useRef<L.LayerGroup | null>(null);
   const legLayer = useRef<L.LayerGroup | null>(null);
   const legIds = params.get('leg')?.split('~') ?? [];
@@ -242,7 +250,14 @@ export function VfrChartPage() {
       <div className="relative min-h-0 flex-1">
         <div ref={box} className="absolute inset-0" style={{ touchAction: 'none', background: '#fff' }} aria-label="VFR chart of Slovenia" />
         {map && (
-          <ChartTools map={map} protractor={protractor} dividers={dividers} onProtractor={setProtractor} onDividers={setDividers} guide={guide} />
+          <ChartTools map={map} protractor={protractor} dividers={dividers} onProtractor={setProtractor} onDividers={setDividers} guide={guide} grab={grab} />
+        )}
+        {flash > 0 && (
+            <div key={flash} className="vfr-ok pointer-events-none absolute inset-0 z-[700]" role="status" aria-live="polite">
+              <div className="vfr-ok-pop absolute left-1/2 top-[18%] flex items-center gap-2 rounded-full bg-emerald-600 px-5 py-2 text-lg font-semibold text-white shadow-lg">
+                <Check className="h-5 w-5" strokeWidth={3} /> Correct!
+              </div>
+            </div>
         )}
         <div className="absolute right-2 top-2 z-[1000] flex flex-col items-end gap-1">
           <div className="flex flex-wrap justify-end gap-1">
@@ -287,7 +302,7 @@ export function VfrChartPage() {
           <div className="absolute bottom-2 left-2 z-[1000] max-h-[55%] w-[min(380px,calc(100%-16px))] overflow-auto rounded-md border bg-card p-3 shadow-lg">
             {teach ? (
               <TeachPanel key={`${from.id}~${to.id}`} from={from} to={to} protractor={protractor} dividers={dividers}
-                setProtractor={setProtractor} setDividers={setDividers} onHighlight={setHighlight}
+                setProtractor={setProtractor} setDividers={setDividers} onHighlight={setHighlight} onGrab={setGrab} onSuccess={onSuccess}
                 onFit={(a, b) => map?.fitBounds(L.latLngBounds([map.unproject([a.x, a.y], CHART.maxZoom), map.unproject([b.x, b.y], CHART.maxZoom)]))}
                 onExit={() => setTeach(false)} onOwn={newLeg} />
             ) : (

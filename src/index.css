@@ -129,3 +129,12 @@ body {
     @apply bg-background text-foreground;
   }
 }
+/* VFR chart, Teach me: a step done right — the map's edges glow green and a pill says so */
+.vfr-ok {
+  box-shadow: inset 0 0 0 4px #16a34a, inset 0 0 60px 12px rgba(22, 163, 74, 0.5);
+  animation: vfr-ok-fade 1.5s ease-out forwards;
+}
+.vfr-ok-pop { transform: translateX(-50%); animation: vfr-ok-pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes vfr-ok-fade { 0% { opacity: 0; } 10% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes vfr-ok-pop { from { transform: translateX(-50%) scale(0.6); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .vfr-ok, .vfr-ok-pop { animation: none; } }

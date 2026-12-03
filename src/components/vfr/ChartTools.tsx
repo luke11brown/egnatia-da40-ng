@@ -9,7 +9,7 @@ import { CHART, type Pt } from '@/lib/vfr/geo';
  * so a tool stays where it was put while the chart is panned and zoomed.
  */
 
-import { PX_PER_MM, type Placed, type Dividers } from '@/lib/vfr/teach';
+import { PX_PER_MM, type Placed, type Dividers, type Grab } from '@/lib/vfr/teach';
 export { PX_PER_MM, type Placed, type Dividers };
 /** Chart pixels per nautical mile: 1 852 m at 1:250 000 is 7.408 mm. */
 export const NM_PX = (1852 / 250) * PX_PER_MM;
@@ -69,8 +69,20 @@ const local = (e: RPE<SVGElement>) => {
 const bearing = (dx: number, dy: number) => ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360;
 const grip = { pointerEvents: 'auto', touchAction: 'none' } as const;
 
+/** "Take hold here": an amber ring that breathes. SMIL, so it needs no stylesheet and stops with the element. */
+function Pulse({ x, y, r }: { x: number; y: number; r: number }) {
+  return (
+    <g pointerEvents="none">
+      <circle cx={x} cy={y} r={r} fill="rgba(245,158,11,0.25)" stroke="#f59e0b" strokeWidth={3}>
+        <animate attributeName="r" values={`${r};${r * 1.6};${r}`} dur="1.4s" repeatCount="indefinite" />
+        <animate attributeName="opacity" values="1;0.35;1" dur="1.4s" repeatCount="indefinite" />
+      </circle>
+    </g>
+  );
+}
+
 /** The square protractor, true size. Held by its scale band (drag to move) and turned by the N handle. */
-function Protractor({ p, v, map, onChange }: { p: Placed; v: View; map: L.Map; onChange: (p: Placed) => void }) {
+function Protractor({ p, v, map, onChange, grab }: { p: Placed; v: View; map: L.Map; onChange: (p: Placed) => void; grab?: Grab | null }) {
   const cx = p.x * v.s + v.ox, cy = p.y * v.s + v.oy;
   const k = PX_PER_MM * v.s; // screen px per mm
   const h = (PROTRACTOR_MM / 2) * k, i = h - BAND_MM * k;
@@ -94,6 +106,13 @@ function Protractor({ p, v, map, onChange }: { p: Placed; v: View; map: L.Map; o
         <circle cy={-h - 26} r={13} fill="#dc2626" />
         <text y={-h - 22} textAnchor="middle" fontSize={11} fontWeight={700} fill="#fff">N</text>
       </g>
+      {grab === 'protractor-n' && <Pulse x={0} y={-h - 26} r={18} />}
+      {grab === 'protractor-band' && (
+        <path d={`M${-h} ${-h}H${h}V${h}H${-h}Z M${-i} ${-i}V${i}H${i}V${-i}Z`} fill="rgba(245,158,11,0.3)" fillRule="evenodd"
+          stroke="#f59e0b" strokeWidth={3} pointerEvents="none">
+          <animate attributeName="opacity" values="1;0.25;1" dur="1.4s" repeatCount="indefinite" />
+        </path>
+      )}
     </g>
   );
 }
@@ -112,7 +131,7 @@ function Leg({ H, T, shadow = false }: { H: Pt; T: Pt; shadow?: boolean }) {
 }
 
 /** A pair of dividers: drag a point to open them, drag the hinge to carry them. */
-function DividersTool({ d, v, map, onChange }: { d: Dividers; v: View; map: L.Map; onChange: (d: Dividers) => void }) {
+function DividersTool({ d, v, map, onChange, grab }: { d: Dividers; v: View; map: L.Map; onChange: (d: Dividers) => void; grab?: Grab | null }) {
   const A = { x: d.a.x * v.s + v.ox, y: d.a.y * v.s + v.oy };
   const B = { x: d.b.x * v.s + v.ox, y: d.b.y * v.s + v.oy };
   const span = Math.hypot(B.x - A.x, B.y - A.y);
@@ -178,6 +197,8 @@ function DividersTool({ d, v, map, onChange }: { d: Dividers; v: View; map: L.Ma
         <circle cx={K.x} cy={K.y} r={12} fill="#dc2626" />
         <path d={`M${K.x - 5} ${K.y + 2} a 5.5 5.5 0 1 1 3 4.5`} fill="none" stroke="#fff" strokeWidth={1.8} />
       </g>
+      {grab === 'dividers-tips' && [A, B].map((T, j) => <Pulse key={j} x={T.x} y={T.y} r={14} />)}
+      {grab === 'dividers-carry' && <><Pulse x={H.x} y={H.y} r={18} /><Pulse x={K.x} y={K.y} r={16} /></>}
       <circle cx={H.x} cy={H.y} r={14} fill="rgba(0,0,0,0.001)" style={{ ...grip, cursor: 'move' }} onPointerDown={carry} />
       {([['a', A], ['b', B]] as const).map(([w, T]) => (
         <g key={w}>
@@ -190,22 +211,24 @@ function DividersTool({ d, v, map, onChange }: { d: Dividers; v: View; map: L.Ma
 }
 
 /** The tools over the map: drawn in screen pixels, placed in chart pixels so they stay on their spot. */
-export const ChartTools = memo(function ChartTools({ map, protractor, dividers, onProtractor, onDividers, guide }: {
+export const ChartTools = memo(function ChartTools({ map, protractor, dividers, onProtractor, onDividers, guide, grab }: {
   map: L.Map; protractor: Placed | null; dividers: Dividers | null;
   /** A line laid over the tools, like a ruler along the leg (chart px). */
   guide?: { a: Pt; b: Pt } | null;
+  /** Teach me: the part to take hold of. */
+  grab?: Grab | null;
   onProtractor: (p: Placed) => void; onDividers: (d: Dividers) => void;
 }) {
   const v = useView(map);
   if (v.zooming || (!protractor && !dividers)) return null;
   return (
     <svg className="pointer-events-none absolute inset-0 z-[600] h-full w-full select-none" style={{ fontFamily: 'inherit' }}>
-      {protractor && <Protractor p={protractor} v={v} map={map} onChange={onProtractor} />}
+      {protractor && <Protractor p={protractor} v={v} map={map} onChange={onProtractor} grab={grab} />}
       {guide && (
         <line x1={v.ox + v.s * guide.a.x} y1={v.oy + v.s * guide.a.y} x2={v.ox + v.s * guide.b.x} y2={v.oy + v.s * guide.b.y}
           stroke="#111" strokeWidth={1.5} strokeDasharray="6 4" />
       )}
-      {dividers && <DividersTool d={dividers} v={v} map={map} onChange={onDividers} />}
+      {dividers && <DividersTool d={dividers} v={v} map={map} onChange={onDividers} grab={grab} />}
     </svg>
   );
 });
