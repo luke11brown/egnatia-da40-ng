@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Home, RefreshCw, CheckCircle2, XCircle, ChevronDown, ChevronUp, Eye, EyeOff, Calculator as CalcIcon } from 'lucide-react';
+import { Home, RefreshCw, CheckCircle2, XCircle, ChevronDown, ChevronUp, Eye, EyeOff, CircleHelp, Calculator as CalcIcon } from 'lucide-react';
 import { Calculator } from '@/components/practice/Calculator';
+import { TourButton, TourHost } from '@/components/practice/PracticeTour';
+import { PAGE_TOUR, TABLE_TOUR, startTour, tourActive, tourSeen } from '@/components/practice/tourStore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -70,15 +72,16 @@ function AfmTable({ t, reveal }: { t: TableView; reveal: boolean }) {
   const th = 'border border-foreground/60 px-2 py-1 font-semibold';
   return (
     <div className="max-w-full overflow-x-auto">
-      <div className="mb-1 flex min-h-8 flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <div className="mb-1 flex min-h-8 flex-wrap items-center gap-2 text-xs text-muted-foreground" data-tour="pr-table-hint">
         <span>Click a cell to mark it; click a heading to shade its row or column.</span>
+        <TourButton id="table" steps={TABLE_TOUR} label="How to use the table" />
         {any && (
           <Button type="button" size="sm" variant="outline" className="h-7" onClick={() => { setCells(new Set()); setRows(new Set()); setCols(new Set()); }}>
             Clear marks
           </Button>
         )}
       </div>
-      <table className="select-none border-collapse text-xs tabular-nums" onMouseLeave={() => setHover(null)}>
+      <table data-tour="pr-afm" className="select-none border-collapse text-xs tabular-nums" onMouseLeave={() => setHover(null)}>
         <thead>
           <tr>
             <th colSpan={t.lead.length + t.cols.length * per} className={`${th} bg-muted text-sm`}>{t.title}</th>
@@ -248,30 +251,34 @@ function ExerciseCard({ ex, onNew, onCr3, cr3Open, taskMin, setTaskMin, ansHidde
     </ul>
   );
   const nAns = ex.steps.length - (cc ? 1 : 0);
-  const task = (at: string) => (
+  const task = (at: string) => {
+    // tour anchors only on the copy in the page, not on the one floating over the full-screen graph
+    const tg = (n: string) => (at === 'page' ? n : undefined);
+    return (
     <div className="space-y-3">
-      {given}
+      <div data-tour={tg('pr-given')}>{given}</div>
       {!ansHidden && (
-        <div className="space-y-2">
+        <div className="space-y-2" data-tour={tg('pr-answers')}>
           {ex.steps.map((s, i) => (cc && i === cc.step ? null : stepRow(s, i, at)))}
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" variant={calcOpen ? 'default' : 'outline'} onClick={onCalc} aria-pressed={calcOpen}>
+        <Button type="button" size="sm" variant={calcOpen ? 'default' : 'outline'} onClick={onCalc} aria-pressed={calcOpen} data-tour={tg('pr-calc')}>
           <CalcIcon className="mr-1 h-4 w-4" />Calculator
         </Button>
-        <Button type="button" size="sm" variant="outline" onClick={() => setAnsHidden(!ansHidden)} aria-expanded={!ansHidden}>
+        <Button type="button" size="sm" variant="outline" onClick={() => setAnsHidden(!ansHidden)} aria-expanded={!ansHidden} data-tour={tg('pr-hide')}>
           {ansHidden ? <><Eye className="mr-1 h-4 w-4" />Show answer fields ({nAns})</> : <><EyeOff className="mr-1 h-4 w-4" />Hide answer fields</>}
         </Button>
-        <Button type="submit" size="sm">Check</Button>
-        <Button type="button" size="sm" variant="outline" onClick={() => setReveal(true)}>Show answer and working</Button>
+        <Button type="submit" size="sm" data-tour={tg('pr-check')}>Check</Button>
+        <Button type="button" size="sm" variant="outline" onClick={() => setReveal(true)} data-tour={tg('pr-reveal')}>Show answer and working</Button>
         <Button type="button" size="sm" variant="ghost" onClick={onNew}>
           <RefreshCw className="mr-2 h-4 w-4" />
           New exercise
         </Button>
       </div>
     </div>
-  );
+    );
+  };
 
   const pinEl = (
     // the task stays in view while the page scrolls; it can be folded to one line
@@ -294,14 +301,14 @@ function ExerciseCard({ ex, onNew, onCr3, cr3Open, taskMin, setTaskMin, ansHidde
     </div>
   );
   const cr3El = ex.links && (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-2" data-tour="pr-cr3">
       <Button type="button" size="sm" variant="outline" onClick={onCr3}>
         {cr3Open ? 'Close the CR-3' : 'Open the CR-3 beside this task'}
       </Button>
     </div>
   );
   const factorsEl = ex.factors && (
-    <div className="max-w-full overflow-x-auto">
+    <div className="max-w-full overflow-x-auto" data-tour="pr-factors">
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr><th colSpan={2} className="border border-foreground/60 bg-muted px-3 py-1.5 text-left">{ex.factors.title}</th></tr>
@@ -323,12 +330,12 @@ function ExerciseCard({ ex, onNew, onCr3, cr3Open, taskMin, setTaskMin, ansHidde
       <p className="text-xs text-muted-foreground">{ex.factors.method}</p>
     </div>
   );
-  const chooseEl = cc && <div className="space-y-3">{stepRow(ex.steps[cc.step], cc.step)}</div>;
+  const chooseEl = cc && <div className="space-y-3" data-tour="pr-choose">{stepRow(ex.steps[cc.step], cc.step)}</div>;
   const chartEl = chart
     ? <ChartPad key={chart.image} c={chart} reveal={reveal} task={task('full')} />
     : cc && <p className="rounded border border-dashed p-6 text-center text-sm text-muted-foreground">Pick the graph first.</p>;
   const tablesEl = ex.tables.length > 0 && (
-    <div className="flex flex-wrap gap-6">
+    <div className="flex flex-wrap gap-6" data-tour="pr-table">
       {ex.tables.map((t) => <AfmTable key={t.title} t={t} reveal={reveal} />)}
     </div>
   );
@@ -366,10 +373,10 @@ function ExerciseCard({ ex, onNew, onCr3, cr3Open, taskMin, setTaskMin, ansHidde
               {workingEl}
             </div>
             <div className={col}>
-              {factorsEl}
               {chooseEl}
               {chartEl}
               {tablesEl}
+              {factorsEl}
             </div>
           </form>
         </CardContent>
@@ -387,10 +394,10 @@ function ExerciseCard({ ex, onNew, onCr3, cr3Open, taskMin, setTaskMin, ansHidde
           {pinEl}
           {rulesEl}
           {cr3El}
-          {factorsEl}
           {chooseEl}
           {chartEl}
           {tablesEl}
+          {factorsEl}
           {noteEl}
         </form>
         {workingEl && <div className="mt-5">{workingEl}</div>}
@@ -445,6 +452,25 @@ export function PracticePage() {
   const wide = useWide();
   const twoCol = wide && !split && (!!ex.chart || !!ex.chartChoice || ex.tables.length > 0);
   const pick = (id: string) => { setDrillId(id); setSeed(randomSeed()); };
+  // the page tour needs the task open and the answer fields shown
+  const pageTour = () => {
+    setTaskMin(false);
+    setAnsHidden(false);
+    window.setTimeout(() => startTour('page', PAGE_TOUR), 80);
+  };
+  // first visit only, and only at a quiet moment: nothing being typed, no full screen, no CR-3 beside the task
+  useEffect(() => {
+    if (tourSeen('page')) return;
+    const id = window.setTimeout(() => {
+      const a = document.activeElement;
+      const typing = !!a && ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName);
+      if (tourActive() || split || typing || document.querySelector('[data-fullscreen], [data-calc]')) return;
+      setTaskMin(false);
+      setAnsHidden(false);
+      window.setTimeout(() => startTour('page', PAGE_TOUR), 80);
+    }, 900);
+    return () => window.clearTimeout(id);
+  }, [drillId, seed, split]);
 
   const page = (
     <div className={split ? 'bg-background' : 'min-h-screen bg-background'}>
@@ -456,17 +482,22 @@ export function PracticePage() {
               Diamond DA40 NG tables (AFM Doc. #6.01.15-E Rev.3, Chapter 5) and CAP 697 and CAP 698 graphs. New numbers every time.
             </p>
           </div>
+          <div className="flex items-center gap-1">
+          <Button variant="ghost" size="sm" onClick={pageTour} aria-label="Tour of this page" title="Tour of this page">
+            <CircleHelp className="h-5 w-5" />
+          </Button>
           <Button variant="ghost" size="sm" asChild>
             <Link to="/">
               <Home className="mr-2 h-4 w-4" />
               Home
             </Link>
           </Button>
+          </div>
         </div>
       </header>
 
       <main className={`mx-auto space-y-4 px-4 py-6 ${twoCol ? 'max-w-[1700px]' : 'max-w-5xl'}`}>
-        <label className="block sm:hidden">
+        <label className="block sm:hidden" data-tour="pr-select">
           <span className="mb-1 block text-sm font-medium">Exercise</span>
           <select
             value={drillId}
@@ -480,7 +511,7 @@ export function PracticePage() {
             ))}
           </select>
         </label>
-        <div className="hidden space-y-2 sm:block">
+        <div className="hidden space-y-2 sm:block" data-tour="pr-tabs">
           <div role="tablist" aria-label="Exercise groups" className="inline-flex flex-wrap gap-1 rounded-lg bg-muted p-1">
             {TABS.map((g) => (
               <button
@@ -517,17 +548,20 @@ export function PracticePage() {
     </div>
   );
 
-  if (!split) return <>{page}{calc}</>;
-  // CR-3 beside the task: left/right on a large screen, top/bottom on a small one
+  // one tree shape with or without the CR-3 beside the task, so opening it keeps typed answers, marks and the calculator
+  // (CR-3: left/right on a large screen, top/bottom on a small one)
   const side = ex.links?.[0]?.side ?? 'wind';
   return (
-    <div className="flex h-screen flex-col lg:flex-row">
-      <div className="h-1/2 overflow-y-auto lg:h-full lg:w-1/2">{page}</div>
-      <div className="relative h-1/2 border-t lg:h-full lg:w-1/2 lg:border-l lg:border-t-0">
-        <Button size="sm" variant="secondary" className="absolute right-2 top-2 z-10" onClick={() => setCr3Open(false)}>Close</Button>
-        {calc}
-        <iframe key={side} title="CR-3 flight computer" src={`${import.meta.env.BASE_URL}#/cr3?side=${side}&embed=1`} className="h-full w-full" />
-      </div>
+    <div className={split ? 'flex h-screen flex-col lg:flex-row' : undefined}>
+      <div className={split ? 'h-1/2 overflow-y-auto lg:h-full lg:w-1/2' : undefined}>{page}</div>
+      {split && (
+        <div className="relative h-1/2 border-t lg:h-full lg:w-1/2 lg:border-l lg:border-t-0">
+          <Button size="sm" variant="secondary" className="absolute right-2 top-2 z-10" onClick={() => setCr3Open(false)}>Close</Button>
+          <iframe key={side} title="CR-3 flight computer" src={`${import.meta.env.BASE_URL}#/cr3?side=${side}&embed=1`} className="h-full w-full" />
+        </div>
+      )}
+      {calc}
+      <TourHost />
     </div>
   );
 }

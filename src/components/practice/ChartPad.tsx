@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { TourButton } from './PracticeTour';
+import { GRAPH_TOUR, tourActive } from './tourStore';
 import { ChevronDown, ChevronUp, Hand, Maximize2, Minus, Pencil, Plus, Scan, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { ChartView } from '@/lib/practice';
@@ -219,7 +221,7 @@ function FullScreen({ c, reveal, d, onClose, task }: { c: ChartView; reveal: boo
   const center = (): [number, number] => [box.vw / 2, box.vh / 2];
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-background">
+    <div className="fixed inset-0 z-50 flex flex-col bg-background" data-fullscreen>
       <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
         <Button type="button" size="sm" variant={mode === 'draw' ? 'default' : 'outline'} onClick={() => setMode('draw')} aria-label="Draw"><Pencil className="mr-1 h-4 w-4" />Draw</Button>
         <Button type="button" size="sm" variant={mode === 'move' ? 'default' : 'outline'} onClick={() => setMode('move')} aria-label="Move"><Hand className="mr-1 h-4 w-4" />Move</Button>
@@ -340,6 +342,7 @@ export function ChartPad({ c, reveal, task }: { c: ChartView; reveal: boolean; t
     if (!drawing) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' && e.key !== 'Escape') return;
+      if (tourActive()) return;                       // the tour owns the keys while it runs
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.tagName === 'BUTTON')) return;
       e.preventDefault();
@@ -352,17 +355,18 @@ export function ChartPad({ c, reveal, task }: { c: ChartView; reveal: boolean; t
   const hasGreen = reveal && !!c.groundRoll && c.groundRoll.length > 0;
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" data-tour="pr-graph-tools">
         <Button type="button" size="sm" onClick={() => setFull(true)}><Maximize2 className="mr-1 h-4 w-4" />Full screen (zoom)</Button>
         <DrawButtons d={d} />
+        <span className="ml-auto"><TourButton id="graph" steps={GRAPH_TOUR} label="How to use the graph" /></span>
       </div>
-      <div className="overflow-hidden rounded border" style={{ touchAction: 'pan-y pinch-zoom' }}>
+      <div className="overflow-hidden rounded border" style={{ touchAction: 'pan-y pinch-zoom' }} data-tour="pr-graph">
         <Surface c={c} reveal={reveal} d={d} mode="draw" />
       </div>
       <p className="text-xs text-muted-foreground">
         Click or tap to add a corner. Double-click, tap the last point again, or press Enter to end the line; the next click starts a new one. The guide lines run across the whole graph so you can see that a line is level or upright before you place a point. Open the full screen to zoom.
       </p>
-      <ul className="space-y-0.5 text-xs text-foreground">
+      <ul className="space-y-0.5 text-xs text-foreground" data-tour="pr-legend">
         <li><Sample color={BLUE} />Your lines.</li>
         <li><Sample color="#111" dash />Dashed black lines and the EXAMPLE box are the CAP&apos;s own worked example, not your task.</li>
         {reveal && <li><Sample color={RED} />{c.legend?.red ?? 'the correct reading, through the obstacle panel to the 50 ft distance.'}</li>}

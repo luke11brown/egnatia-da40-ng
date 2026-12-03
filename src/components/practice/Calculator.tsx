@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Delete, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { evaluate, show } from '@/lib/calc';
+import { TourButton } from './PracticeTour';
+import { CALC_TOUR } from './tourStore';
 
 const KEYS = [
   ['C', '(', ')', '⌫'],
@@ -64,6 +66,7 @@ export function Calculator({ onClose }: { onClose: () => void }) {
       style={style}
     >
       <div
+        data-tour="calc-head"
         className={`flex select-none items-center gap-2 border-b px-3 py-1.5 ${phone ? '' : 'cursor-move touch-none'}`}
         onPointerDown={(e) => {
           if (phone || (e.target as HTMLElement).closest('button')) return;
@@ -82,9 +85,9 @@ export function Calculator({ onClose }: { onClose: () => void }) {
         onPointerUp={() => { drag.current = null; }}
       >
         <p className="text-sm font-semibold">Calculator</p>
-        {!phone && <span className="whitespace-nowrap text-xs text-muted-foreground">drag to move</span>}
         {(min || phone) && value !== null && <span className="truncate text-base font-semibold tabular-nums">= {show(value)}</span>}
-        <Button type="button" size="sm" variant="ghost" className="ml-auto h-7 px-2" onClick={() => setMin(!min)} aria-expanded={!min}>
+        <span className="ml-auto"><TourButton id="calc" steps={CALC_TOUR} label="How to use the calculator" iconOnly before={() => setMin(false)} /></span>
+        <Button type="button" size="sm" variant="ghost" className="h-7 px-2" onClick={() => setMin(!min)} aria-expanded={!min}>
           {min ? <><ChevronUp className="mr-1 h-4 w-4" />Show</> : <><ChevronDown className="mr-1 h-4 w-4" />Minimise</>}
         </Button>
         <Button type="button" size="sm" variant="ghost" className="h-7 px-2" onClick={onClose} aria-label="Close the calculator">
@@ -122,6 +125,7 @@ export function Calculator({ onClose }: { onClose: () => void }) {
             autoComplete="off"
             spellCheck={false}
             aria-label="Sum"
+            data-tour="calc-input"
             placeholder="e.g. 625 × 1.1 × 1.15"
             className="h-9 w-full rounded-md border bg-background px-2 text-right text-base tabular-nums"
           />
@@ -130,7 +134,7 @@ export function Calculator({ onClose }: { onClose: () => void }) {
               {value !== null ? `= ${show(value)}` : ''}
             </p>
           )}
-          <div className="grid grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-4 gap-1.5" data-tour="calc-keys">
             {KEYS.flat().map((k) => (
               <Button
                 key={k}
