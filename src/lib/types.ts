@@ -360,13 +360,13 @@ export interface ClimbResult {
 export type CruisePower = 92 | 75 | 60 | 45;
 
 /** ISA deviation categories in the cruise table */
-export type CruiseIsaDev = -10 | 0 | 10 | 30;
+export type CruiseIsaDev = -10 | 0 | 10 | 20 | 30;
 
 /** A single row in the cruise performance table (one PA level) */
 export interface CruiseTableRow {
   pressureAltitude: number;
   /** Indexed by ISA deviation: { [isaDev]: { [power]: { ff, tas } } } */
-  data: Record<CruiseIsaDev, Record<CruisePower, { ff: number; tas: number }>>;
+  data: Record<CruiseIsaDev, Record<CruisePower, { pwr: number; ff: number; tas: number }>>;
 }
 
 /** The full cruise performance table */

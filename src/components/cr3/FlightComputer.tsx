@@ -1,16 +1,21 @@
 import { useRef, useCallback, useEffect, useState } from 'react';
+import masksJson from '@/data/cr3_masks.json';
 
 const BASE = import.meta.env.BASE_URL + 'cr3/';
 
-export type DrawMode = 'rotate' | 'dot' | 'line' | 'erase';
+export type DrawMode = 'rotate' | 'pan' | 'pen' | 'dot' | 'line' | 'erase';
 
+/** A pencil mark. It belongs to the disc it was drawn on (or 'fixed' off the discs) and turns with it.
+ *  Coordinates are in that disc's own frame, as fractions of the dial size, centred (−0.5…0.5). */
 export type Annotation =
-  | { type: 'dot'; id: string; x: number; y: number }
-  | { type: 'line'; id: string; x1: number; y1: number; x2: number; y2: number };
+  | { type: 'dot'; id: string; side: Side; layer: string; x: number; y: number }
+  | { type: 'line'; id: string; side: Side; layer: string; x1: number; y1: number; x2: number; y2: number }
+  | { type: 'path'; id: string; side: Side; layer: string; pts: [number, number][] };
+
+type NewAnnotation = Annotation extends infer A ? (A extends Annotation ? Omit<A, 'id'> : never) : never;
 
 export type AnnotateAction =
-  | { action: 'addDot'; x: number; y: number }
-  | { action: 'addLine'; x1: number; y1: number; x2: number; y2: number }
+  | { action: 'add'; ann: NewAnnotation }
   | { action: 'remove'; id: string };
 
 interface LayerDef {
@@ -32,7 +37,7 @@ const WIND_LAYERS: LayerDef[] = [
   { key: 'wind-center', src: BASE + 'wind-center.png', draggable: false },
 ];
 
-type Side = 'calculator' | 'wind';
+export type Side = 'calculator' | 'wind';
 
 interface FlightComputerProps {
   side: Side;
@@ -44,75 +49,40 @@ interface FlightComputerProps {
   onAnnotate?: (action: AnnotateAction) => void;
 }
 
-/** Load an image into an offscreen canvas for pixel sampling */
-function loadImageData(src: string): Promise<ImageData> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext('2d')!;
-      ctx.drawImage(img, 0, 0);
-      resolve(ctx.getImageData(0, 0, canvas.width, canvas.height));
-    };
-    img.onerror = reject;
-    img.src = src;
-  });
-}
+/** Where each disc can be held: its whole outline, pre-computed (tools/build_cr3_masks.py), no canvas read-back. */
+interface Mask { n: number; bits: Uint8Array }
+const MASKS: Record<string, Mask> = Object.fromEntries(
+  Object.entries(masksJson as Record<string, { n: number; bits: string }>).map(([k, v]) => [
+    k,
+    { n: v.n, bits: Uint8Array.from(atob(v.bits), (c) => c.charCodeAt(0)) },
+  ]),
+);
 
-/** Check alpha at (x, y) in the original unrotated image, given current rotation */
-function hitTest(
-  imageData: ImageData,
-  clickFracX: number, // 0–1 fraction from left of display
-  clickFracY: number, // 0–1 fraction from top of display
-  rotationDeg: number,
-  alphaThreshold = 30,
-): boolean {
-  // Transform click point back by the layer's rotation (rotate around center)
-  const cx = 0.5;
-  const cy = 0.5;
-  const dx = clickFracX - cx;
-  const dy = clickFracY - cy;
-  const rad = (-rotationDeg * Math.PI) / 180;
-  const ux = cx + dx * Math.cos(rad) - dy * Math.sin(rad);
-  const uy = cy + dx * Math.sin(rad) + dy * Math.cos(rad);
-
-  const px = Math.round(ux * imageData.width);
-  const py = Math.round(uy * imageData.height);
-  if (px < 0 || px >= imageData.width || py < 0 || py >= imageData.height)
-    return false;
-
-  const idx = (py * imageData.width + px) * 4;
-  return imageData.data[idx + 3] > alphaThreshold;
-}
-
-/** Convert click fraction to overlay-local coords by undoing overlay rotation */
-function clickToOverlayLocal(
-  fracX: number,
-  fracY: number,
-  overlayRotationDeg: number,
-): { x: number; y: number } {
+/** A point on the screen, in a layer's own frame (undo the layer's rotation about the centre). */
+function toLayer(fracX: number, fracY: number, rotationDeg: number): { x: number; y: number } {
   const dx = fracX - 0.5;
   const dy = fracY - 0.5;
-  const rad = (-overlayRotationDeg * Math.PI) / 180;
-  return {
-    x: dx * Math.cos(rad) - dy * Math.sin(rad),
-    y: dx * Math.sin(rad) + dy * Math.cos(rad),
-  };
+  const rad = (-rotationDeg * Math.PI) / 180;
+  return { x: dx * Math.cos(rad) - dy * Math.sin(rad), y: dx * Math.sin(rad) + dy * Math.cos(rad) };
 }
 
-/** Distance between two points */
+/** Is this screen point on the layer's disc? */
+function hitTest(key: string, fracX: number, fracY: number, rotationDeg: number): boolean {
+  const m = MASKS[key];
+  if (!m) return false;
+  const p = toLayer(fracX, fracY, rotationDeg);
+  const px = Math.floor((p.x + 0.5) * m.n);
+  const py = Math.floor((p.y + 0.5) * m.n);
+  if (px < 0 || px >= m.n || py < 0 || py >= m.n) return false;
+  const i = py * m.n + px;
+  return ((m.bits[i >> 3] >> (i & 7)) & 1) === 1;
+}
+
 function dist(ax: number, ay: number, bx: number, by: number) {
-  return Math.sqrt((ax - bx) ** 2 + (ay - by) ** 2);
+  return Math.hypot(ax - bx, ay - by);
 }
 
-/** Distance from point to line segment */
-function pointToSegmentDist(
-  px: number, py: number,
-  x1: number, y1: number, x2: number, y2: number,
-) {
+function pointToSegmentDist(px: number, py: number, x1: number, y1: number, x2: number, y2: number) {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const lenSq = dx * dx + dy * dy;
@@ -120,6 +90,8 @@ function pointToSegmentDist(
   const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
   return dist(px, py, x1 + t * dx, y1 + t * dy);
 }
+
+const INK = '#ef4444';
 
 export function FlightComputer({
   side,
@@ -132,36 +104,27 @@ export function FlightComputer({
 }: FlightComputerProps) {
   const layers = side === 'calculator' ? CALC_LAYERS : WIND_LAYERS;
 
-  // Preloaded image data for hit testing
-  const [imageDataMap, setImageDataMap] = useState<Record<string, ImageData>>(
-    {},
-  );
-
-  useEffect(() => {
-    const allLayers = [...CALC_LAYERS, ...WIND_LAYERS];
-    Promise.all(
-      allLayers.map(async (l) => {
-        const data = await loadImageData(l.src);
-        return [l.key, data] as const;
-      }),
-    ).then((entries) => setImageDataMap(Object.fromEntries(entries)));
-  }, []);
+  const rot = useCallback((key: string) => (key === 'fixed' ? 0 : rotations[key] ?? 0), [rotations]);
 
   const activeLayer = useRef<string | null>(null);
   const startAngle = useRef(0);
   const startRotation = useRef(0);
 
-  // Line drawing state
-  const pendingLineStart = useRef<{ x: number; y: number } | null>(null);
-  const [linePreview, setLinePreview] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
+  // drawing state (screen fractions while drawing; converted to the disc's frame when finished)
+  const pendingLine = useRef<{ layer: string; x: number; y: number } | null>(null);
+  const penPath = useRef<{ layer: string; pts: [number, number][] } | null>(null);
+  const [preview, setPreview] = useState<Annotation | null>(null);
 
-  // Reset pending line when mode changes away from line
+  // a new tool or side drops any half-drawn mark
+  const [tool, setTool] = useState(`${drawMode}/${side}`);
+  if (tool !== `${drawMode}/${side}`) {
+    setTool(`${drawMode}/${side}`);
+    setPreview(null);
+  }
   useEffect(() => {
-    if (drawMode !== 'line') {
-      pendingLineStart.current = null;
-      setLinePreview(null);
-    }
-  }, [drawMode]);
+    pendingLine.current = null;
+    penPath.current = null;
+  }, [drawMode, side]);
 
   const getAngle = (clientX: number, clientY: number, rect: DOMRect) => {
     const cx = rect.left + rect.width / 2;
@@ -169,69 +132,86 @@ export function FlightComputer({
     return Math.atan2(clientY - cy, clientX - cx) * (180 / Math.PI);
   };
 
-  const overlayRotation = rotations['wind-overlay'] ?? 0;
+  /** the disc under a point: the topmost layer whose image is opaque there (the centre grommet counts as fixed) */
+  const discAt = useCallback(
+    (fx: number, fy: number) => {
+      for (let i = layers.length - 1; i >= 0; i--) {
+        const l = layers[i];
+        if (hitTest(l.key, fx, fy, rot(l.key))) return l.draggable ? l.key : 'fixed';
+      }
+      return 'fixed';
+    },
+    [layers, rot],
+  );
+
+  const frac = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return { fx: (e.clientX - rect.left) / rect.width, fy: (e.clientY - rect.top) / rect.height, rect };
+  };
 
   const onPointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      e.preventDefault();
-      const rect = e.currentTarget.getBoundingClientRect();
-      const fracX = (e.clientX - rect.left) / rect.width;
-      const fracY = (e.clientY - rect.top) / rect.height;
+      const { fx, fy, rect } = frac(e);
+      if (drawMode === 'pan') return; // the page moves the view
 
-      // Drawing modes — handle on wind side only
-      if (side === 'wind' && drawMode !== 'rotate' && onAnnotate) {
-        const local = clickToOverlayLocal(fracX, fracY, overlayRotation);
-        const r = Math.sqrt(local.x * local.x + local.y * local.y);
-        const MAX_DRAW_RADIUS = 0.355; // inner plotting grid boundary
-
+      if (drawMode !== 'rotate' && onAnnotate) {
+        e.preventDefault();
         if (drawMode === 'dot') {
-          if (r > MAX_DRAW_RADIUS) return;
-          onAnnotate({ action: 'addDot', x: local.x, y: local.y });
+          const layer = discAt(fx, fy);
+          const p = toLayer(fx, fy, rot(layer));
+          onAnnotate({ action: 'add', ann: { type: 'dot', side, layer, x: p.x, y: p.y } });
           return;
         }
-
         if (drawMode === 'line') {
-          if (r > MAX_DRAW_RADIUS) return;
-          if (!pendingLineStart.current) {
-            pendingLineStart.current = local;
-            setLinePreview(null);
+          if (!pendingLine.current) {
+            const layer = discAt(fx, fy);
+            const p = toLayer(fx, fy, rot(layer));
+            pendingLine.current = { layer, x: p.x, y: p.y };
           } else {
-            const start = pendingLineStart.current;
-            onAnnotate({ action: 'addLine', x1: start.x, y1: start.y, x2: local.x, y2: local.y });
-            pendingLineStart.current = null;
-            setLinePreview(null);
+            const s = pendingLine.current;
+            const p = toLayer(fx, fy, rot(s.layer));
+            onAnnotate({ action: 'add', ann: { type: 'line', side, layer: s.layer, x1: s.x, y1: s.y, x2: p.x, y2: p.y } });
+            pendingLine.current = null;
+            setPreview(null);
           }
           return;
         }
-
+        if (drawMode === 'pen') {
+          const layer = discAt(fx, fy);
+          const p = toLayer(fx, fy, rot(layer));
+          penPath.current = { layer, pts: [[p.x, p.y]] };
+          e.currentTarget.setPointerCapture(e.pointerId);
+          return;
+        }
         if (drawMode === 'erase') {
-          const THRESHOLD = 0.03; // in normalized coords
-          let closest: { id: string; dist: number } | null = null;
-          for (const ann of annotations) {
+          const THRESHOLD = 0.02;
+          let closest: { id: string; d: number } | null = null;
+          for (const a of annotations) {
+            if (a.side !== side) continue;
+            const p = toLayer(fx, fy, rot(a.layer));
             let d: number;
-            if (ann.type === 'dot') {
-              d = dist(local.x, local.y, ann.x, ann.y);
-            } else {
-              d = pointToSegmentDist(local.x, local.y, ann.x1, ann.y1, ann.x2, ann.y2);
+            if (a.type === 'dot') d = dist(p.x, p.y, a.x, a.y);
+            else if (a.type === 'line') d = pointToSegmentDist(p.x, p.y, a.x1, a.y1, a.x2, a.y2);
+            else {
+              d = Infinity;
+              for (let i = 1; i < a.pts.length; i++) {
+                d = Math.min(d, pointToSegmentDist(p.x, p.y, a.pts[i - 1][0], a.pts[i - 1][1], a.pts[i][0], a.pts[i][1]));
+              }
+              if (a.pts.length === 1) d = dist(p.x, p.y, a.pts[0][0], a.pts[0][1]);
             }
-            if (d < THRESHOLD && (!closest || d < closest.dist)) {
-              closest = { id: ann.id, dist: d };
-            }
+            if (d < THRESHOLD && (!closest || d < closest.d)) closest = { id: a.id, d };
           }
-          if (closest) {
-            onAnnotate({ action: 'remove', id: closest.id });
-          }
+          if (closest) onAnnotate({ action: 'remove', id: closest.id });
           return;
         }
       }
 
-      // Default: rotate mode
+      // rotate: the topmost draggable disc under the pointer
       const draggable = layers.filter((l) => l.draggable);
       for (let i = draggable.length - 1; i >= 0; i--) {
         const layer = draggable[i];
-        const imgData = imageDataMap[layer.key];
-        if (!imgData) continue;
-        if (hitTest(imgData, fracX, fracY, rotations[layer.key] ?? 0)) {
+        if (hitTest(layer.key, fx, fy, rotations[layer.key] ?? 0)) {
+          e.preventDefault();
           activeLayer.current = layer.key;
           startAngle.current = getAngle(e.clientX, e.clientY, rect);
           startRotation.current = rotations[layer.key] ?? 0;
@@ -240,46 +220,55 @@ export function FlightComputer({
         }
       }
     },
-    [layers, rotations, imageDataMap, side, drawMode, onAnnotate, overlayRotation, annotations],
+    [layers, rotations, side, drawMode, onAnnotate, annotations, discAt, rot],
   );
 
   const onPointerMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      // Line preview
-      if (side === 'wind' && drawMode === 'line' && pendingLineStart.current) {
-        const rect = e.currentTarget.getBoundingClientRect();
-        const fracX = (e.clientX - rect.left) / rect.width;
-        const fracY = (e.clientY - rect.top) / rect.height;
-        const local = clickToOverlayLocal(fracX, fracY, overlayRotation);
-        const start = pendingLineStart.current;
-        setLinePreview({ x1: start.x, y1: start.y, x2: local.x, y2: local.y });
+      const { fx, fy, rect } = frac(e);
+      if (drawMode === 'line' && pendingLine.current) {
+        const s = pendingLine.current;
+        const p = toLayer(fx, fy, rot(s.layer));
+        setPreview({ type: 'line', id: 'preview', side, layer: s.layer, x1: s.x, y1: s.y, x2: p.x, y2: p.y });
+        return;
       }
-
+      if (drawMode === 'pen' && penPath.current) {
+        const p = toLayer(fx, fy, rot(penPath.current.layer));
+        const last = penPath.current.pts[penPath.current.pts.length - 1];
+        if (dist(p.x, p.y, last[0], last[1]) > 0.002) penPath.current.pts.push([p.x, p.y]);
+        setPreview({ type: 'path', id: 'preview', side, layer: penPath.current.layer, pts: [...penPath.current.pts] });
+        return;
+      }
       if (!activeLayer.current) return;
+      if (e.buttons === 0) { activeLayer.current = null; return; } // the release went elsewhere (e.g. a pinch took it)
       e.preventDefault();
-      const rect = e.currentTarget.getBoundingClientRect();
-      const currentAngle = getAngle(e.clientX, e.clientY, rect);
-      const delta = currentAngle - startAngle.current;
-      onRotate(activeLayer.current, startRotation.current + delta);
+      onRotate(activeLayer.current, startRotation.current + getAngle(e.clientX, e.clientY, rect) - startAngle.current);
     },
-    [onRotate, side, drawMode, overlayRotation],
+    [onRotate, side, drawMode, rot],
   );
 
   const onPointerUp = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (!activeLayer.current) return;
-      e.currentTarget.releasePointerCapture(e.pointerId);
+      if (drawMode === 'pen' && penPath.current && onAnnotate) {
+        const { layer, pts } = penPath.current;
+        onAnnotate({ action: 'add', ann: { type: 'path', side, layer, pts } });
+        penPath.current = null;
+        setPreview(null);
+      }
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
       activeLayer.current = null;
     },
-    [],
+    [drawMode, onAnnotate, side],
   );
 
-  const cursorForMode = drawMode === 'rotate' ? 'grab' :
-    drawMode === 'erase' ? 'pointer' : 'crosshair';
+  const cursorForMode = drawMode === 'pan' ? 'move' : drawMode === 'rotate' ? 'grab' : drawMode === 'erase' ? 'pointer' : 'crosshair';
+  const shown = [...annotations.filter((a) => a.side === side), ...(preview ? [preview] : [])];
+  const byLayer = new Map<string, Annotation[]>();
+  for (const a of shown) byLayer.set(a.layer, [...(byLayer.get(a.layer) ?? []), a]);
+  const S = (v: number) => (v + 0.5) * size;
 
   return (
     <div className="relative" style={{ width: size, height: size }}>
-      {/* Visual layers — no pointer events */}
       {layers.map((layer, i) => (
         <div
           key={layer.key}
@@ -291,79 +280,41 @@ export function FlightComputer({
             transform: `rotate(${rotations[layer.key] ?? 0}deg)`,
             transformOrigin: 'center',
             pointerEvents: 'none',
+            willChange: 'transform', // each disc on its own layer: turning it moves pixels, it does not repaint them
           }}
         >
-          <img
-            src={layer.src}
-            alt=""
-            draggable={false}
-            className="h-full w-full select-none"
-          />
+          <img src={layer.src} alt="" draggable={false} decoding="async" className="h-full w-full select-none" />
         </div>
       ))}
 
-      {/* Annotation SVG — above all image layers, below interaction overlay */}
-      {side === 'wind' && (annotations.length > 0 || linePreview) && (
+      {/* pencil marks, each turning with its own disc; above all discs so they stay visible */}
+      {[...byLayer.entries()].map(([layer, anns]) => (
         <svg
+          key={layer}
           className="absolute"
-          style={{
-            width: size,
-            height: size,
-            zIndex: 99,
-            transform: `rotate(${overlayRotation}deg)`,
-            transformOrigin: 'center',
-            pointerEvents: 'none',
-          }}
+          style={{ width: size, height: size, zIndex: 99, transform: `rotate(${rot(layer)}deg)`, transformOrigin: 'center', pointerEvents: 'none' }}
           viewBox={`0 0 ${size} ${size}`}
         >
-          {annotations.map((ann) =>
-            ann.type === 'dot' ? (
-              <circle
-                key={ann.id}
-                cx={(ann.x + 0.5) * size}
-                cy={(ann.y + 0.5) * size}
-                r={4}
-                fill="#ef4444"
-              />
+          {anns.map((a) =>
+            a.type === 'dot' ? (
+              <circle key={a.id} cx={S(a.x)} cy={S(a.y)} r={4} fill={INK} />
+            ) : a.type === 'line' ? (
+              <line key={a.id} x1={S(a.x1)} y1={S(a.y1)} x2={S(a.x2)} y2={S(a.y2)} stroke={INK} strokeWidth={2} strokeDasharray={a.id === 'preview' ? '6 4' : undefined} />
             ) : (
-              <line
-                key={ann.id}
-                x1={(ann.x1 + 0.5) * size}
-                y1={(ann.y1 + 0.5) * size}
-                x2={(ann.x2 + 0.5) * size}
-                y2={(ann.y2 + 0.5) * size}
-                stroke="#ef4444"
-                strokeWidth={2}
-              />
+              <polyline key={a.id} points={a.pts.map(([x, y]) => `${S(x)},${S(y)}`).join(' ')} fill="none" stroke={INK} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
             ),
           )}
-          {linePreview && (
-            <line
-              x1={(linePreview.x1 + 0.5) * size}
-              y1={(linePreview.y1 + 0.5) * size}
-              x2={(linePreview.x2 + 0.5) * size}
-              y2={(linePreview.y2 + 0.5) * size}
-              stroke="#ef4444"
-              strokeWidth={2}
-              strokeDasharray="6 4"
-            />
-          )}
         </svg>
-      )}
+      ))}
 
-      {/* Invisible interaction overlay */}
+      {/* interaction surface: round, so the corners of the square let the page scroll */}
       <div
-        className="absolute"
-        style={{
-          width: size,
-          height: size,
-          zIndex: 100,
-          touchAction: 'none',
-          cursor: cursorForMode,
-        }}
+        className="absolute rounded-full"
+        style={{ width: size, height: size, zIndex: 100, touchAction: 'none', cursor: cursorForMode }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
       />
     </div>
   );
