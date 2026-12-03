@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Scale, Gauge, Compass, Target } from 'lucide-react';
+import { Scale, Gauge, Compass, Target, Map } from 'lucide-react';
 
 const cards = [
   {
@@ -25,6 +25,12 @@ const cards = [
     icon: Target,
     title: 'Performance practice',
     description: 'Diamond DA40 NG — read the tables and work the corrections, then check yourself',
+  },
+  {
+    to: '/vfr',
+    icon: Map,
+    title: 'VFR chart Slovenia',
+    description: 'The 1:250 000 VFR chart of Slovenia for route-planning practice',
   },
 ];
 
