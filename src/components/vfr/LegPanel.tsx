@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, Copy, RefreshCw, X } from 'lucide-react';
+import { Check, Copy, GraduationCap, RefreshCw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { parseNumber } from '@/lib/calc';
@@ -20,8 +20,8 @@ const FIELDS: { key: Key; label: string; unit: string; hint: string; mode: 'deci
 ];
 
 /** The leg exercise: measure TC and distance on the chart, read the variation, work out MC. */
-export function LegPanel({ from, to, checked, onCheck, onNew, onClose }: {
-  from: ChartPoint; to: ChartPoint; checked: boolean; onCheck: () => void; onNew: () => void; onClose: () => void;
+export function LegPanel({ from, to, checked, onCheck, onNew, onClose, onTeach }: {
+  from: ChartPoint; to: ChartPoint; checked: boolean; onCheck: () => void; onNew: () => void; onClose: () => void; onTeach: () => void;
 }) {
   const l = useMemo(() => leg(from, to), [from, to]);
   const [vals, setVals] = useState<Record<Key, string>>({ tc: '', dist: '', var: '', mc: '' });
@@ -52,6 +52,10 @@ export function LegPanel({ from, to, checked, onCheck, onNew, onClose }: {
           <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={onClose} aria-label="Close the exercise"><X className="h-4 w-4" /></Button>
         </div>
       </div>
+      <Button size="sm" variant="outline" className="w-full" onClick={onTeach}>
+        <GraduationCap className="mr-1.5 h-4 w-4" />
+        Teach me: step by step, with checks
+      </Button>
       <p>
         From <b>{label(from)}</b> <span className="text-muted-foreground">({KIND[from.kind]})</span> to{' '}
         <b>{label(to)}</b> <span className="text-muted-foreground">({KIND[to.kind]})</span>. The route is drawn as in the lesson: a circle round each point, a black line between them, the mid-point marked in red.

@@ -9,16 +9,13 @@ import { CHART, type Pt } from '@/lib/vfr/geo';
  * so a tool stays where it was put while the chart is panned and zoomed.
  */
 
-/** Chart pixels per millimetre of paper: the tiles are a 300 dpi render of the 1:250 000 sheet. */
-export const PX_PER_MM = CHART.dpi / 25.4;
+import { PX_PER_MM, type Placed, type Dividers } from '@/lib/vfr/teach';
+export { PX_PER_MM, type Placed, type Dividers };
 /** Chart pixels per nautical mile: 1 852 m at 1:250 000 is 7.408 mm. */
 export const NM_PX = (1852 / 250) * PX_PER_MM;
 const PROTRACTOR_MM = 128;
 const BAND_MM = 12; // the scale band round the edge: where the protractor is held
 
-/** A tool laid on the chart: position in chart pixels, rotation in degrees clockwise from the sheet's up. */
-export interface Placed { x: number; y: number; rot: number }
-export interface Dividers { a: Pt; b: Pt }
 
 interface View { s: number; ox: number; oy: number; zooming: boolean }
 
@@ -193,8 +190,10 @@ function DividersTool({ d, v, map, onChange }: { d: Dividers; v: View; map: L.Ma
 }
 
 /** The tools over the map: drawn in screen pixels, placed in chart pixels so they stay on their spot. */
-export const ChartTools = memo(function ChartTools({ map, protractor, dividers, onProtractor, onDividers }: {
+export const ChartTools = memo(function ChartTools({ map, protractor, dividers, onProtractor, onDividers, guide }: {
   map: L.Map; protractor: Placed | null; dividers: Dividers | null;
+  /** A line laid over the tools, like a ruler along the leg (chart px). */
+  guide?: { a: Pt; b: Pt } | null;
   onProtractor: (p: Placed) => void; onDividers: (d: Dividers) => void;
 }) {
   const v = useView(map);
@@ -202,6 +201,10 @@ export const ChartTools = memo(function ChartTools({ map, protractor, dividers, 
   return (
     <svg className="pointer-events-none absolute inset-0 z-[600] h-full w-full select-none" style={{ fontFamily: 'inherit' }}>
       {protractor && <Protractor p={protractor} v={v} map={map} onChange={onProtractor} />}
+      {guide && (
+        <line x1={v.ox + v.s * guide.a.x} y1={v.oy + v.s * guide.a.y} x2={v.ox + v.s * guide.b.x} y2={v.oy + v.s * guide.b.y}
+          stroke="#111" strokeWidth={1.5} strokeDasharray="6 4" />
+      )}
       {dividers && <DividersTool d={dividers} v={v} map={map} onChange={onDividers} />}
     </svg>
   );

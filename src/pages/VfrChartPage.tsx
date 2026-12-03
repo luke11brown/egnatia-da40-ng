@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useMemo, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Compass, Home, Layers, Route, Spline } from 'lucide-react';
 import L from 'leaflet';
@@ -9,6 +9,9 @@ import { leg } from '@/lib/vfr/nav';
 import { findPoint, randomLeg } from '@/lib/vfr/legExercise';
 import { ChartTools, NM_PX, PX_PER_MM, type Dividers, type Placed } from '@/components/vfr/ChartTools';
 import { LegPanel } from '@/components/vfr/LegPanel';
+import { TeachPanel } from '@/components/vfr/TeachPanel';
+import type { Highlight } from '@/lib/vfr/teach';
+import iso from '@/data/vfr/si-2026-isogonals.json';
 
 const ROOT = `${import.meta.env.BASE_URL}vfr/si-2026`;
 
@@ -60,6 +63,9 @@ export function VfrChartPage() {
   const [dividers, setDividers] = useState<Dividers | null>(null);
   const [params, setParams] = useSearchParams();
   const [checked, setChecked] = useState(false);
+  const [teach, setTeach] = useState(false);
+  const [highlight, setHighlight] = useState<Highlight>(null);
+  const hlLayer = useRef<L.LayerGroup | null>(null);
   const legLayer = useRef<L.LayerGroup | null>(null);
   const legIds = params.get('leg')?.split('~') ?? [];
   const from = legIds.length === 2 ? findPoint(legIds[0]) : undefined;
@@ -67,9 +73,10 @@ export function VfrChartPage() {
   const newLeg = () => {
     const [a, b] = randomLeg();
     setChecked(false);
+    setTeach(false);
     setParams({ leg: `${a.id}~${b.id}` });
   };
-  const closeLeg = () => { setChecked(false); setParams({}); };
+  const closeLeg = () => { setChecked(false); setTeach(false); setParams({}); };
   const centre = (): Placed | null => {
     if (!map) return null;
     const c = map.project(map.getCenter(), CHART.maxZoom);
@@ -95,6 +102,7 @@ export function VfrChartPage() {
     const over = Object.fromEntries(OVERLAYS.map((o) => [o.id, sparseLayer(o.id, opts)])) as Record<OverlayId, L.TileLayer>;
     layers.current = { map, base, baseAir, over };
     legLayer.current = L.layerGroup().addTo(map);
+    hlLayer.current = L.layerGroup().addTo(map);
     // room to pan any corner of the sheet into the middle of the screen
     map.setMaxBounds(bounds.pad(0.6));
     map.fitBounds(bounds);
@@ -148,6 +156,44 @@ export function VfrChartPage() {
     return () => { map.off('zoomend', restyle); };
   }, [map, from, to, checked]);
 
+  // Teach me, reading the course: the leg continued past both ends, laid over the protractor like a ruler
+  const guide = useMemo(() => {
+    if (highlight !== 'extend' || !from || !to) return null;
+    const A = toChart(from), B = toChart(to), M = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
+    const k = (90 * PX_PER_MM) / Math.hypot(B.x - A.x, B.y - A.y);
+    return { a: { x: M.x - (B.x - A.x) * k, y: M.y - (B.y - A.y) * k }, b: { x: M.x + (B.x - A.x) * k, y: M.y + (B.y - A.y) * k } };
+  }, [highlight, from, to]);
+
+  // Teach me: what the current step is about, drawn over the chart
+  useEffect(() => {
+    const g = hlLayer.current;
+    if (!map || !g) return;
+    g.clearLayers();
+    if (!from || !to || !highlight) return;
+    const at = (c: { x: number; y: number }) => map.unproject([c.x, c.y], CHART.maxZoom);
+    const A = toChart(from), B = toChart(to), M = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
+    const units = 2 ** CHART.maxZoom, amber = '#f59e0b';
+    if (highlight === 'leg') L.polyline([at(A), at(B)], { color: amber, weight: 12, opacity: 0.35, interactive: false }).addTo(g);
+    if (highlight === 'mid') L.circle(at(M), { radius: (5 * PX_PER_MM) / units, color: amber, weight: 4, fill: false, interactive: false }).addTo(g);
+    if (highlight === 'ends') [A, B].forEach((c) => L.circle(at(c), { radius: (2.5 * PX_PER_MM) / units, color: amber, weight: 4, fill: false, interactive: false }).addTo(g));
+    if (highlight === 'meridian') {
+      const m = leg(from, to).mid;
+      const ll = (p: LatLon) => at(toChart(p));
+      L.polyline([ll({ lat: m.lat - 0.2, lon: m.lon }), ll({ lat: m.lat + 0.2, lon: m.lon })], { color: '#1e50c8', weight: 3, dashArray: '10 6', interactive: false }).addTo(g);
+    }
+    if (highlight === 'printed') {
+      const m = leg(from, to).mid, lon = Math.round(m.lon * 4) / 4;
+      const ll = (p: LatLon) => at(toChart(p));
+      L.polyline([ll({ lat: m.lat - 0.3, lon }), ll({ lat: m.lat + 0.3, lon })], { color: amber, weight: 10, opacity: 0.45, interactive: false }).addTo(g);
+    }
+    if (highlight === 'isogonals') {
+      const v = leg(from, to).variation.between;
+      (iso.lines as { variationE: number; points: number[][] }[]).filter((l) => v.includes(l.variationE)).forEach((l) =>
+        L.polyline(l.points.map(([x, y]) => at({ x, y })), { color: amber, weight: 10, opacity: 0.45, interactive: false }).addTo(g));
+      L.circle(at(M), { radius: (2.5 * PX_PER_MM) / units, color: amber, weight: 4, fill: false, interactive: false }).addTo(g);
+    }
+  }, [map, from, to, highlight]);
+
   // a new leg: bring both ends into view
   useEffect(() => {
     if (!map || !from || !to) return;
@@ -196,7 +242,7 @@ export function VfrChartPage() {
       <div className="relative min-h-0 flex-1">
         <div ref={box} className="absolute inset-0" style={{ touchAction: 'none', background: '#fff' }} aria-label="VFR chart of Slovenia" />
         {map && (
-          <ChartTools map={map} protractor={protractor} dividers={dividers} onProtractor={setProtractor} onDividers={setDividers} />
+          <ChartTools map={map} protractor={protractor} dividers={dividers} onProtractor={setProtractor} onDividers={setDividers} guide={guide} />
         )}
         <div className="absolute right-2 top-2 z-[1000] flex flex-col items-end gap-1">
           <div className="flex flex-wrap justify-end gap-1">
@@ -239,7 +285,14 @@ export function VfrChartPage() {
         </div>
         {from && to && (
           <div className="absolute bottom-2 left-2 z-[1000] max-h-[55%] w-[min(380px,calc(100%-16px))] overflow-auto rounded-md border bg-card p-3 shadow-lg">
-            <LegPanel key={`${from.id}~${to.id}`} from={from} to={to} checked={checked} onCheck={() => setChecked(true)} onNew={newLeg} onClose={closeLeg} />
+            {teach ? (
+              <TeachPanel key={`${from.id}~${to.id}`} from={from} to={to} protractor={protractor} dividers={dividers}
+                setProtractor={setProtractor} setDividers={setDividers} onHighlight={setHighlight}
+                onFit={(a, b) => map?.fitBounds(L.latLngBounds([map.unproject([a.x, a.y], CHART.maxZoom), map.unproject([b.x, b.y], CHART.maxZoom)]))}
+                onExit={() => setTeach(false)} onOwn={newLeg} />
+            ) : (
+              <LegPanel key={`${from.id}~${to.id}`} from={from} to={to} checked={checked} onCheck={() => setChecked(true)} onNew={newLeg} onClose={closeLeg} onTeach={() => setTeach(true)} />
+            )}
           </div>
         )}
       </div>
