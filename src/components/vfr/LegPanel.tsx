@@ -60,7 +60,7 @@ export function LegPanel({ from, to, checked, onCheck, onNew, onClose }: {
         <summary className="cursor-pointer font-medium">How to measure</summary>
         <ol className="mt-1 list-decimal space-y-0.5 pl-4">
           <li>Turn on the <b>protractor</b>. Put its centre hole on the leg's mid-point. Turn it (red N handle) until its N–S line lies along a meridian, with N up. Read the true course where the leg crosses the outer scale, in the direction you fly.</li>
-          <li>Turn on the <b>dividers</b>. Put one point on each end of the leg. Then carry them by the hinge onto a meridian and count the minutes of latitude between the points: 1′ = 1 NM.</li>
+          <li>Turn on the <b>dividers</b>. Put one point on each end of the leg. Then carry them by the hinge onto a meridian, turn them along it with the red knob, and count the minutes of latitude between the points: 1′ = 1 NM.</li>
           <li>Read the <b>variation</b> from the blue isogonic lines (marked e.g. 4° 45′ E). Between two lines, estimate.</li>
           <li>Work out <b>MC</b>: T = M + VAR, so M = T − VAR. East is +, west is −.</li>
         </ol>

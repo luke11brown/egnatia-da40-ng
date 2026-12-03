@@ -102,8 +102,9 @@ function DividersTool({ d, v, map, onChange }: { d: Dividers; v: View; map: L.Ma
   const A = { x: d.a.x * v.s + v.ox, y: d.a.y * v.s + v.oy };
   const B = { x: d.b.x * v.s + v.ox, y: d.b.y * v.s + v.oy };
   const span = Math.hypot(B.x - A.x, B.y - A.y);
-  const nx = span ? -(B.y - A.y) / span : 0, ny = span ? (B.x - A.x) / span : -1;
-  const up = ny > 0 ? -1 : 1; // hinge above the points
+  // the hinge always sits on the same side of the line from point a to point b, so it never jumps while turning
+  const nx = span ? (B.y - A.y) / span : 0, ny = span ? -(B.x - A.x) / span : -1;
+  const up = 1;
   const hh = Math.max(46, 0.6 * span);
   const H = { x: (A.x + B.x) / 2 + nx * hh * up, y: (A.y + B.y) / 2 + ny * hh * up };
   const leg = (T: Pt) => {
@@ -113,6 +114,22 @@ function DividersTool({ d, v, map, onChange }: { d: Dividers; v: View; map: L.Ma
   const tip = (which: 'a' | 'b') => (e: RPE<SVGElement>) => {
     const s0 = local(e), p0 = d[which];
     startDrag(e, map, (x, y) => onChange({ ...d, [which]: { x: p0.x + (x - s0.x) / v.s, y: p0.y + (y - s0.y) / v.s } }));
+  };
+  // turn the dividers about the middle of their points, keeping the span: the knob beyond the hinge
+  const M = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
+  const hl = Math.hypot(H.x - M.x, H.y - M.y) || 1;
+  const K = { x: H.x + ((H.x - M.x) / hl) * 30, y: H.y + ((H.y - M.y) / hl) * 30 };
+  const turn = (e: RPE<SVGElement>) => {
+    const a0 = d.a, b0 = d.b, mc = { x: (a0.x + b0.x) / 2, y: (a0.y + b0.y) / 2 };
+    const start = Math.atan2(H.y - M.y, H.x - M.x);
+    const rot = (q: Pt, t: number) => ({
+      x: mc.x + (q.x - mc.x) * Math.cos(t) - (q.y - mc.y) * Math.sin(t),
+      y: mc.y + (q.x - mc.x) * Math.sin(t) + (q.y - mc.y) * Math.cos(t),
+    });
+    startDrag(e, map, (x, y) => {
+      const t = Math.atan2(y - M.y, x - M.x) - start;
+      onChange({ a: rot(a0, t), b: rot(b0, t) });
+    });
   };
   const carry = (e: RPE<SVGElement>) => {
     const s0 = local(e), a0 = d.a, b0 = d.b;
@@ -124,6 +141,11 @@ function DividersTool({ d, v, map, onChange }: { d: Dividers; v: View; map: L.Ma
   return (
     <g aria-label="Dividers">
       {[A, B].map((T, j) => <path key={j} d={leg(T)} fill="#94a3b8" stroke="#0f172a" strokeWidth={1.4} />)}
+      <line x1={H.x} y1={H.y} x2={K.x} y2={K.y} stroke="#0f172a" strokeWidth={1.5} />
+      <g style={{ ...grip, cursor: 'grab' }} onPointerDown={turn} aria-label="Turn the dividers">
+        <circle cx={K.x} cy={K.y} r={12} fill="#dc2626" />
+        <path d={`M${K.x - 5} ${K.y + 2} a 5.5 5.5 0 1 1 3 4.5`} fill="none" stroke="#fff" strokeWidth={1.8} />
+      </g>
       <circle cx={H.x} cy={H.y} r={11} fill="#475569" stroke="#0f172a" strokeWidth={1.5} style={{ ...grip, cursor: 'move' }} onPointerDown={carry} />
       {([['a', A], ['b', B]] as const).map(([w, T]) => (
         <g key={w}>
