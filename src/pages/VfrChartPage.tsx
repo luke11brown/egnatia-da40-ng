@@ -100,7 +100,8 @@ export function VfrChartPage() {
     });
   }, [shown]);
 
-  const toggles: { id: keyof Shown; label: string }[] = [{ id: 'airspace', label: 'Airspace' }, ...OVERLAYS];
+  // listed top to bottom, as the chart PDF lists its own layers: the top one is drawn last
+  const toggles: { id: keyof Shown; label: string }[] = [...[...OVERLAYS].reverse(), { id: 'airspace', label: 'Airspace' }];
 
   return (
     <div className="flex h-dvh flex-col bg-background">
@@ -135,6 +136,10 @@ export function VfrChartPage() {
                   {t.label}
                 </label>
               ))}
+              <label className="flex items-center gap-2 text-muted-foreground">
+                <input type="checkbox" checked disabled />
+                Base map
+              </label>
               <div className="flex gap-2 border-t pt-1.5 text-xs">
                 <button type="button" className="underline" onClick={() => setShown(ALL_ON)}>All</button>
                 <button type="button" className="underline" onClick={() => setShown({ airspace: false, aerodromes: false, routes: false, other: false, frame: false })}>Map only</button>
