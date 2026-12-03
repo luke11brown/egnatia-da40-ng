@@ -41,7 +41,7 @@ export function Calculator({ onClose }: { onClose: () => void }) {
   const keep = () => {
     if (value === null) return;
     const r = show(value);
-    setTape((t) => [...t, { expr, result: r }].slice(-30));
+    setTape((t) => [...t, { expr, result: r }].slice(-5));
     setExpr(r.replace('−', '-'));
   };
   const press = (k: string) => {
@@ -95,7 +95,7 @@ export function Calculator({ onClose }: { onClose: () => void }) {
       {!min && (
         <div className={phone ? 'space-y-1.5 p-2' : 'space-y-2 p-3'}>
           {tape.length > 0 && (
-            <div className={`${phone ? 'max-h-12' : 'max-h-24'} space-y-0.5 overflow-y-auto text-sm tabular-nums`} aria-label="Earlier sums">
+            <div className={`${phone ? 'max-h-12 overflow-y-auto' : ''} space-y-0.5 text-sm tabular-nums`} aria-label="Earlier sums">
               {tape.map((t, k) => (
                 <button
                   key={k}

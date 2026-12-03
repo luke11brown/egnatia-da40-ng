@@ -1,6 +1,7 @@
 /**
  * A small calculator for the practice page. Its own parser: nothing typed is ever run as code.
- * Accepts + − × ÷ (also - * x /), ^, brackets, √ (or sqrt), a decimal point or a decimal comma.
+ * Accepts + − × ÷ (also - * x /), ^, brackets, √ (or sqrt), a decimal point or a decimal comma,
+ * and thousands commas as the exercises print them (1,750).
  * Returns null for anything incomplete or invalid (including division by zero).
  */
 export function evaluate(src: string): number | null {
@@ -11,6 +12,10 @@ export function evaluate(src: string): number | null {
   const eat = (cs: string) => (cs.includes(s[i] ?? '\0') ? s[i++] : null);
 
   const number = (): number | null => {
+    // a comma followed by exactly three digits is a thousands separator (the exercises print 1,750 ft);
+    // any other comma is a decimal comma (1,5 = 1.5)
+    const k = /^\d{1,3}(,\d{3})+(?!\d)(\.\d*)?/.exec(s.slice(i));
+    if (k) { i += k[0].length; return parseFloat(k[0].replace(/,/g, '')); }
     const m = /^(\d+([.,]\d*)?|[.,]\d+)/.exec(s.slice(i));
     if (!m) return null;
     i += m[0].length;
