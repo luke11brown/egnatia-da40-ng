@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AircraftConfig } from '@/components/AircraftConfig';
 import { LoadingTable } from '@/components/LoadingTable';
@@ -11,7 +12,10 @@ import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
 import { BookOpen, HelpCircle, Gauge, RotateCcw, Home } from 'lucide-react';
 
+const registrations = ['SX-AEN', 'SX-AEO', 'SX-AET', 'SX-AEU', 'SX-KOZ', 'SX-MAX', 'SX-TVP'];
+
 export function CalculatorPage() {
+  const [registration, setRegistration] = useState('');
   const {
     config,
     loading,
@@ -43,7 +47,7 @@ export function CalculatorPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm" onClick={resetAll} aria-label="Reset all data">
+            <Button variant="ghost" size="sm" onClick={() => { setRegistration(''); resetAll(); }} aria-label="Reset all data">
               <RotateCcw className="mr-2 h-4 w-4" />
               Reset
             </Button>
@@ -74,7 +78,29 @@ export function CalculatorPage() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 py-6 space-y-6">
-        {/* Full-width aircraft config */}
+        <div className="space-y-2 rounded-md border bg-card p-4">
+          <label className="block space-y-1 text-sm">
+            <span>Egnatia aircraft</span>
+            <select className="block rounded-md border bg-background p-2" value={registration}
+              onChange={(event) => {
+                if (event.target.value === registration) return;
+                resetAll();
+                setRegistration(event.target.value);
+              }}>
+              <option value="">Manual configuration</option>
+              {registrations.map((tail) => <option key={tail} value={tail}>{tail}</option>)}
+            </select>
+          </label>
+          {registration && (
+            <p className="text-sm text-muted-foreground">
+              {registration === 'SX-AEN'
+                ? 'A June 2024 weighing report is on file. Confirm it is current before using its values.'
+                : 'A current weighing report is needed for this aircraft.'}
+              {' '}Enter the current empty mass and CG and check the installed configuration below.
+            </p>
+          )}
+          <p className="text-sm font-medium">Training draft. Verify calculations against the applicable aircraft AFM before flight.</p>
+        </div>
         <AircraftConfig
           config={config}
           onBemMassChange={setBemMass}
