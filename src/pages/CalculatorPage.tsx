@@ -14,7 +14,39 @@ import { BookOpen, HelpCircle, Gauge, RotateCcw, Home } from 'lucide-react';
 
 const registrations = ['SX-AEN', 'SX-AEO', 'SX-AET', 'SX-AEU', 'SX-KOZ', 'SX-MAX', 'SX-TVP'];
 
+interface WeighingRecord {
+  serial: string;
+  bemKg: number;
+  emptyCgM: number;
+  reportMaxAuwKg: number;
+  report: string;
+}
+
+function readWeighingRecords(raw: string): Record<string, WeighingRecord> {
+  const data: unknown = JSON.parse(raw);
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('Expected weighing records keyed by registration.');
+  }
+  const records = Object.entries(data).map(([tail, value]) => {
+    const record = value as Partial<WeighingRecord> | null;
+    if (!registrations.includes(tail) || !record ||
+        typeof record.serial !== 'string' || typeof record.report !== 'string' ||
+        typeof record.bemKg !== 'number' || !Number.isFinite(record.bemKg) || record.bemKg <= 0 ||
+        typeof record.emptyCgM !== 'number' || !Number.isFinite(record.emptyCgM) || record.emptyCgM <= 0 ||
+        (record.reportMaxAuwKg !== 1280 && record.reportMaxAuwKg !== 1310) ||
+        record.bemKg >= record.reportMaxAuwKg) {
+      throw new Error('Invalid weighing record for ' + tail);
+    }
+    return [tail, record as WeighingRecord] as const;
+  });
+  if (records.length === 0) throw new Error('The file has no weighing records.');
+  return Object.fromEntries(records);
+}
+
 export function CalculatorPage() {
+  const [records, setRecords] = useState<Record<string, WeighingRecord>>({});
+  const [importStatus, setImportStatus] = useState('');
+
   const [registration, setRegistration] = useState('');
   const {
     config,
@@ -31,6 +63,7 @@ export function CalculatorPage() {
     resetAll,
   } = useCalculation();
 
+  const record = records[registration];
   const tour = useTourState(tourSteps.length);
 
   const hasLoading =
@@ -91,12 +124,36 @@ export function CalculatorPage() {
               {registrations.map((tail) => <option key={tail} value={tail}>{tail}</option>)}
             </select>
           </label>
-          {registration && (
+          <label className="block space-y-1 text-sm">
+            <span>Import local weighing data</span>
+            <input className="block" type="file" accept=".json,application/json"
+              onChange={async (event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (!file) return;
+                try {
+                  const imported = readWeighingRecords(await file.text());
+                  setRecords(imported);
+                  setImportStatus('Loaded ' + Object.keys(imported).length + ' weighing records.');
+                } catch {
+                  setImportStatus('Import failed. Check the weighing data file and try again.');
+                }
+              }} />
+          </label>
+          {importStatus && <p role="status" className="text-sm">{importStatus}</p>}
+          {record ? (
+            <div className="space-y-2 text-sm">
+              <p>{record.serial} · {record.report}</p>
+              <p>Report values: {record.bemKg} kg empty mass, {record.emptyCgM.toFixed(3)} m empty CG, {record.reportMaxAuwKg} kg maximum all-up weight.</p>
+              <Button type="button" variant="outline" onClick={() => {
+                setBemMass(record.bemKg);
+                setBemCg(record.emptyCgM);
+              }}>Apply reported empty mass and CG</Button>
+              <p className="text-muted-foreground">Confirm the report is current. Set tanks, modifications and applicable limits using the aircraft AFM.</p>
+            </div>
+          ) : registration && (
             <p className="text-sm text-muted-foreground">
-              {registration === 'SX-AEN'
-                ? 'A June 2024 weighing report is on file. Confirm it is current before using its values.'
-                : 'A current weighing report is needed for this aircraft.'}
-              {' '}Enter the current empty mass and CG and check the installed configuration below.
+              Import the weighing data or enter current empty mass and CG below.
             </p>
           )}
           <p className="text-sm font-medium">Training draft. Verify calculations against the applicable aircraft AFM before flight.</p>
