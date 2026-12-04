@@ -1,3 +1,4 @@
+import elixirRunways from '@/data/elixir-runways.json';
 import { useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -230,6 +231,32 @@ export function LandingAerodromeSelector({ inputs, onUpdate, onSyncFromTakeoff, 
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
+        <label className="block space-y-1 text-sm">
+          <span>Elixir arrival runway</span>
+          <select className="block w-full rounded-md border bg-background p-2" value=""
+            onChange={(event) => {
+              const runway = elixirRunways.find((entry) => entry.id === event.target.value);
+              if (!runway) return;
+              const [icao, designator] = runway.id.split('_');
+              handleLoad({
+                icao,
+                designator,
+                elevation: runway.elev,
+                runwayHeading: runway.heading,
+                surface: 'paved',
+                grassLength: 'lte5cm',
+                thrElev: 0,
+                endElev: 0,
+                lda: runway.lda,
+              });
+            }}>
+            <option value="" disabled>Load a runway</option>
+            {elixirRunways.map((runway) => <option key={runway.id} value={runway.id}>{runway.label}</option>)}
+          </select>
+        </label>
+        <p className="text-xs text-muted-foreground">
+          Elixir presets load paved surface and reset slope to level. Enter verified threshold and runway-end elevations and check current LDA before using the results.
+        </p>
         {/* Overwrite confirmation */}
         {confirmOverwrite && (
           <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2 text-sm">
